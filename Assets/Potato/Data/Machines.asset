@@ -49,3 +49,39 @@ MonoBehaviour:
     description: "Powiększa pole z 3 do 6 grządek."
     cost: 75
     seconds: 1
+  - label: "Sadzarka"
+    description: "Co 2,5 s przekopuje grządkę lub sadzi za 2 zł. Zostawia rezerwę 6 zł."
+    cost: 90
+    seconds: 2.5
+  - label: "Dozownik nawozu"
+    description: "Nawozi podlane grządki za 1 zł. Daje piątą bulwę i jakość 100."
+    cost: 65
+    seconds: 1
+  - label: "Magazyn II"
+    description: "Zwiększa wspólne miejsce na surowe i umyte ziemniaki do 200 szt."
+    cost: 80
+    seconds: 1
+  - label: "Magazyn III"
+    description: "Druga nadstawka zwiększa pojemność magazynu do 400 szt."
+    cost: 165
+    seconds: 1
+  - label: "Zbierak do wiadra"
+    description: "Przytrzymaj E. Szerszy chwyt zbierze także bulwy obok celownika."
+    cost: 24
+    seconds: 1
+  - label: "Potrójne uchwyty"
+    description: "Przy każdym ręcznym ruchu obrabiasz do 3 sztuk naraz."
+    cost: 44
+    seconds: 1
+  - label: "Podajnik z magazynu"
+    description: "Kieruje do 20 szt. do wolnej myjki lub obieraczki według rodzaju."
+    cost: 115
+    seconds: 1.6
+  - label: "Napęd linii"
+    description: "Automaty pracują o 50% szybciej, taśmy między nimi dwa razy szybciej."
+    cost: 180
+    seconds: 1
+  - label: "Stały odbiór paczek"
+    description: "Kurier automatycznie sprzedaje gotowe paczki z A co 30 s."
+    cost: 220
+    seconds: 30

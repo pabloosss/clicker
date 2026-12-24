@@ -25,6 +25,7 @@ namespace Potato
             if (count == 0) return 0;
             for (int i = 0; i < Farm.StockCount; i += 2)
                 if (ReadyToShip(f.Stock(i))) f.Bin(i) = default;
+            f.courierTimer=0;
             RecordSale(money, count);
             return money;
         }

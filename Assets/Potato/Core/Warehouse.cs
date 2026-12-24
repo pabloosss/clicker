@@ -5,7 +5,7 @@ namespace Potato
     public sealed partial class Farm
     {
         public const int StockCount = 6;
-        public const int SaveVersion = 3;
+        public const int SaveVersion = 4;
 
         // The original two bins remain the only owners of their contents.
         // Old saves and the worker still refer to rack and crate directly.

@@ -54,9 +54,20 @@ Zaznaczenie oznacza implementację w kodzie. Testy uruchomieniowe mają osobną 
 - [ ] W Play sprawdzić tor i odbicia przy pełnej skrzyni i wiadrze, widoczność etykiet, kolizje, tempo ruchów, głośność i zbliżenia na różnych proporcjach obrazu.
 - [ ] Sprawdzić przejście od pierwszego sadzenia do sprzedaży, zapis z wcześniejszej wersji w JsonUtility, wizualny przebieg dostaw i obciążenie w Profilerze.
 
+## 0.1.3 • większe zbiory i automatyzacja
+
+- [x] Wiadro na 20 sztuk, warstwy bulw, partie do 20 sztuk w garażu, praca seriami i potrójne uchwyty.
+- [x] Magazyn przy polu na 100 nieobranych ziemniaków, rozbudowa do 200 i 400, podział na surowe i umyte, przeładunek z pozostawieniem nadmiaru.
+- [x] 18 pozycji sklepu, panel sterowania automatami, zbierak, sadzarka, dozownik nawozu, napęd linii, podajnik, kurier i monitor pod Tab.
+- [x] Format zapisu 4 z migracją formatów 1–3. Sprawdzenie starych pozycji gracza, wiadra i luźnych sztuk w miejscu nowego magazynu.
+- [x] 190 testów logiki .NET. W tym pełna obróbka 20 sztuk z zapisem i wznowieniem, 72 trajektorie do nowych komór oraz symulacja 16 199 kroków. Przy wstrzymaniu odbioru przez dwie doby magazyn osiągnął 400/400. Po odblokowaniu sprzedano 1050 paczek z 1050 bulw. Dojście Mai do celu jest symulowane.
+- [x] Kompilacja skryptów wykonawczych oraz testu rzutów z bibliotekami UnityEngine poza edytorem i walidacja zasobów.
+- [ ] W Play sprawdzić 64 rzuty PhysX z menu, ergonomię wiadra, Tab, zbliżenia i czytelność sklepu.
+- [ ] Sprawdzić drogę Mai do obu celów, zapis Unity podczas dostawy, widoczność transportu i wydajność przy pełnym magazynie.
+
 ## 0.2 • mały biznes
 
-- [ ] Wymienne narzędzia, sadzarka, kopaczka, taczka i ręczne przesypywanie zawartości pojemników.
+- [ ] Wymienne narzędzia, kopaczka, taczka i ręczne przesypywanie zawartości pojemników.
 - [ ] Nalewanie oleju, temperatura, świeżość, regulacja grubości plastrów i dozowanie przypraw.
 - [ ] Smaki od papryki i cebuli po wasabi i truflę, własne mieszanki oraz receptury.
 - [ ] Nazwa, logo, gramatura, projekt paczki, własne ceny, opinie i marketing.

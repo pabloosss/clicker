@@ -12,9 +12,10 @@ static class FlowTests
         var json=new JsonSerializerOptions { IncludeFields=true, IgnoreReadOnlyProperties=true };
         var f=new Farm { cash=opening };
         var b=new Business(f,rules);
-        int investments=rules.machines.Sum(m=>m.cost);
-        for(int i=0;i<rules.machines.Length;i++)
+        int investments=rules.machines.Take(9).Sum(m=>m.cost);
+        for(int i=0;i<9;i++)
             if(!b.Purchase(i)) throw new Exception("Nieudany zakup maszyny "+i);
+        f.workerToCellar=false; // Legacy B1 route with both dock switches.
         check(b.ToggleDock(0) && b.ToggleDock(1) && f.cash==opening-investments,
             "Start pełnej linii z pracownicą i oboma przeładunkami");
 

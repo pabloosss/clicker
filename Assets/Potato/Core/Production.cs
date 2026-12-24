@@ -12,10 +12,16 @@ namespace Potato
 
         public bool Purchase(int i)
         {
+            if(i<0 || i>=rules.machines.Length || MissingRequirement(i)!="") return false;
             int cost = rules.machines[i].cost;
             if (f.owns[i] || f.cash < cost || (i < 6 && !f.slots[i].batch.Empty)) return false;
             Pay(cost);
             f.owns[i] = true;
+            if(i==Farm.Worker) f.workerToCellar=true;
+            if(i==Farm.Planter) f.autoPlant=true;
+            if(i==Farm.Feeder) f.autoFeed=true;
+            if(i==Farm.Intake) f.autoIntake=true;
+            if(i==Farm.Courier) f.autoCourier=true;
             return true;
         }
 
@@ -115,8 +121,7 @@ namespace Potato
             }
             else
             {
-                // One completed gesture processes one potato or one portion.
-                f.hand.done++;
+                f.hand.done=Math.Min(f.hand.count,f.hand.done+f.StrokeSize);
                 if(f.hand.done==f.hand.count) Finish(ref f.hand);
             }
             return true;
@@ -125,9 +130,10 @@ namespace Potato
         void Finish(ref Batch batch)
         {
             // Oil, seasoning and film are invoiced on use, even on credit.
-            if (batch.stage == Stage.Sliced) Pay(2);
-            if (batch.stage == Stage.Fried) Pay(1);
-            if (batch.stage == Stage.Salted) { Pay(1); f.produced += batch.count; }
+            int supplies=(batch.count+4)/5;
+            if (batch.stage == Stage.Sliced) Pay(2*supplies);
+            if (batch.stage == Stage.Fried) Pay(supplies);
+            if (batch.stage == Stage.Salted) { Pay(supplies); f.produced += batch.count; }
             batch.done=0;
             batch.stage++;
             if(batch.stage>Stage.Peeled) batch.items=null;
@@ -160,26 +166,34 @@ namespace Potato
                 if (s.batch.Empty) continue;
                 if (!s.Ready(i))
                 {
-                    s.elapsed += dt;
+                    s.elapsed += f.owns[i]?dt*f.Power:dt;
                     if (f.owns[i] && s.elapsed >= rules.machines[i].seconds) Finish(ref s.batch);
                 }
                 if (i == 5 || !s.Ready(i) || !f.owns[i+1]) continue;
                 Slot next = f.slots[i+1];
                 if (!next.batch.Empty) continue;
-                s.belt += dt / 1.15f;
+                s.belt += dt / f.BeltTime;
                 if (s.belt < 1) continue;
                 Transfer(ref s.batch, ref next.batch);
                 next.belt = next.elapsed = s.belt = s.elapsed = 0;
             }
         }
 
-        // -1 means idle. 6 is the receiving dock next to the washer.
+        // 6 is the dock next to the washer, 7 is the bulk store by the field.
+        int UnloadTarget(int count)
+        {
+            bool washer=f.owns[0] && f.slots[0].batch.Empty;
+            if(f.workerToCellar && (!washer || f.autoIntake) && CanStoreCrop(count)) return 7;
+            if(washer || (!f.workerToCellar && f.crate.Empty)) return 6;
+            return -1;
+        }
         public int WorkerTarget()
         {
             if (!f.owns[Farm.Worker] || f.workerPaused || f.rest > 0) return -1;
-            if (!f.workerLoad.Empty) return CanUnload() ? 6 : -1;
-            if (f.cash < 4 || !CanUnload()) return -1;
-            for (int i = 0; i < f.Area; i++) if (f.plots[i].soil == Soil.Ripe) return i;
+            if (!f.workerLoad.Empty) return UnloadTarget(f.workerLoad.count);
+            if (f.cash < 4 || UnloadTarget(4)<0) return -1;
+            for (int i = 0; i < f.Area; i++)
+                if (f.plots[i].soil==Soil.Ripe && UnloadTarget(f.plots[i].enriched?5:4)>=0) return i;
             for (int i = 0; i < f.Area; i++)
             {
                 Soil soil = f.plots[i].soil;
@@ -188,12 +202,15 @@ namespace Potato
             }
             return -1;
         }
-        bool CanUnload() => f.crate.Empty || (f.owns[0] && f.slots[0].batch.Empty);
         public bool WorkerAction(int target)
         {
             if (target < 0 || target != WorkerTarget()) return false;
             if (target < 6) return Field(target, true);
-            if (f.owns[0] && f.slots[0].batch.Empty) Transfer(ref f.workerLoad, ref f.slots[0].batch);
+            if (target==7)
+            {
+                if(!StoreCrop()) return false;
+            }
+            else if (f.owns[0] && f.slots[0].batch.Empty) Transfer(ref f.workerLoad, ref f.slots[0].batch);
             else Transfer(ref f.workerLoad, ref f.crate);
             f.xp++;
             if (f.xp % 3 == 0) f.rest = 12;

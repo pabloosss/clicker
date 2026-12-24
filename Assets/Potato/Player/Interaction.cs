@@ -21,12 +21,13 @@ namespace Potato
         {
             Ray ray=new Ray(eye.transform.position,eye.transform.forward);
             Target normal=null;
-            float radius=.14f,limit=Reach;
+            bool sweeping=f.owns[Farm.Rake] && Input.GetKey(KeyCode.E) && f.carrying && !f.grip.Present;
+            float radius=sweeping?.65f:.14f,limit=Reach;
             if(Physics.Raycast(ray,out RaycastHit hit,Reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
             {
                 normal=hit.collider.GetComponent<Target>();
                 if(normal && (normal.kind==Kind.Potato || normal.kind==Kind.Bucket)) return normal;
-                if(normal && normal.kind==Kind.Stock)
+                if(normal && (normal.kind==Kind.Stock || normal.kind==Kind.Cellar))
                 {
                     if(!f.grip.Present && Physics.Raycast(ray,out var front,Reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
                         && front.collider.TryGetComponent<Target>(out var loose) && loose.kind==Kind.Potato) return loose;
@@ -41,13 +42,17 @@ namespace Potato
                 else limit=hit.distance;
             }
             if(f.grip.Present || f.hand.count>=Farm.Capacity && Input.GetKey(KeyCode.E)) return normal;
+            if(sweeping && normal && normal.kind!=Kind.Plot) return normal;
+            if(workingBed>=0) return normal;
             // Small aim assist for loose potatoes. A solid surface always wins over a hidden item.
             int n=Physics.SphereCastNonAlloc(ray,radius,nearAim,limit,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             float best=radius+.08f;
             for(int i=0;i<n;i++)
             {
                 Target t=nearAim[i].collider.GetComponent<Target>();
-                if(!t || t.kind!=Kind.Potato || game.Find(t.index)==null) continue;
+                if(!t || t.kind!=Kind.Potato) continue;
+                var loose=game.Find(t.index);
+                if(loose==null || sweeping && !game.Fits(loose.item)) continue;
                 Vector3 v=t.transform.position-ray.origin;
                 float miss=Vector3.Cross(v,ray.direction).magnitude;
                 if(miss>=best || v.magnitude>Reach) continue;
@@ -69,8 +74,9 @@ namespace Potato
         }
         string FitError() => f.hand.done>0?"Dokończ rozpoczętą partię":
             f.hand.count>=Farm.Capacity?"Wiadro jest pełne":"W wiadrze jest inny produkt";
-        bool AimedThrow => aim && (aim.kind==Kind.Stock || aim.kind==Kind.Bucket && !f.carrying);
-        bool ClearToCatch => aim.kind==Kind.Stock?game.CanDeposit(aim.index):game.Fits(f.grip);
+        bool AimedThrow => aim && (aim.kind==Kind.Stock || aim.kind==Kind.Cellar || aim.kind==Kind.Bucket && !f.carrying);
+        bool ClearToCatch => aim.kind==Kind.Cellar?(int)f.grip.stage==aim.index && game.PreviewDeposit()>0:
+            aim.kind==Kind.Stock?game.CanDeposit(aim.index):game.Fits(f.grip);
         int Launch(bool toss,out Vector3 pos,out Vector3 vel)
         {
             Transform cam=eye.transform;
@@ -83,7 +89,8 @@ namespace Potato
             vel=toss?dir*6.6f+Vector3.up*1.35f:dir*.6f;
             if(toss && AimedThrow)
             {
-                Vector3 target=aim.kind==Kind.Stock?yard.Mouth(aim.index):new Vector3(f.bucketX,Handling.BucketLip,f.bucketZ);
+                Vector3 target=aim.kind==Kind.Cellar?yard.CellarMouth(aim.index):
+                    aim.kind==Kind.Stock?yard.Mouth(aim.index):new Vector3(f.bucketX,Handling.BucketLip,f.bucketZ);
                 Vector3 delta=target-pos;
                 float step=Time.fixedDeltaTime;
                 int steps=Handling.FlightSteps(delta.magnitude,step);
@@ -164,6 +171,11 @@ namespace Potato
                 waitRelease=true;
                 return;
             }
+            if(aim && aim.kind==Kind.Cellar && !secondary)
+            {
+                CellarInput(tap,key);
+                return;
+            }
             if(aim && aim.kind==Kind.Stock && !secondary)
             {
                 StockInput(tap,key);
@@ -209,7 +221,7 @@ namespace Potato
                 {
                     if(game.Pick(aim.index,true)) Pop();
                     else if(key) Notify(FitError());
-                    pickDelay=.115f;
+                    pickDelay=f.owns[Farm.Rake]?.052f:.103f;
                     waitRelease=true;
                 }
                 return;
@@ -234,10 +246,12 @@ namespace Potato
             }
         }
 
-        float benchFov,approach;
+        float benchFov,approach,repeatDelay;
         void BeginWork(int i)
         {
             stroke=new Stroke(i);
+            // Holding E can carry through the approach, never into another station.
+            repeatDelay=.47f;
             homePosition=eye.transform.position;
             homeRotation=eye.transform.rotation;
             benchFov=eye.fieldOfView;
@@ -287,6 +301,12 @@ namespace Potato
             bool held=Input.GetMouseButton(0);
             bool tap=Input.GetMouseButtonDown(0);
             bool key=Input.GetKeyDown(KeyCode.E);
+            if(!Input.GetKey(KeyCode.E) || key || held) repeatDelay=.47f;
+            else if((repeatDelay-=dt)<=0)
+            {
+                key=true;
+                repeatDelay=stroke.station==2?.25f:stroke.station==5?.39f:.34f;
+            }
             float dx=Input.GetAxisRaw("Mouse X"),dy=Input.GetAxisRaw("Mouse Y");
             bool strike=stroke.Step(dt,dx,dy,held,tap,key);
             yard.MoveTool(stroke,strike,dt);

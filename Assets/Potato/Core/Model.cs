@@ -17,7 +17,7 @@ namespace Potato
             products = p;
             machines = m;
             recipes = r;
-            if (p.Length != 7 || m.Length != 9 || r.Length != 6 ||
+            if (p.Length != 7 || m.Length != Farm.EquipmentCount || r.Length != 6 ||
                 Array.Exists(m, x => x.cost <= 0 || x.seconds <= 0) ||
                 Array.Exists(r, x => x.seconds <= 0))
                 throw new ArgumentException("Niekompletny katalog gospodarstwa");
@@ -61,7 +61,7 @@ namespace Potato
         public float time, rest, playerX = -2.4f, playerZ = -7.8f, yaw, pitch = 16, workerX = -6, workerZ;
         public float bucketX, bucketZ;
         public bool carrying = true, workerPaused;
-        public bool[] owns = new bool[9];
+        public bool[] owns = new bool[EquipmentCount];
         public Batch hand, crate, workerLoad, rack;
         public Plot[] plots = Array.ConvertAll(new int[6], _ => new Plot());
         public Slot[] slots = Array.ConvertAll(new int[6], _ => new Slot());
@@ -84,7 +84,7 @@ namespace Potato
         }
         bool BaseValid()
         {
-            if (owns?.Length != 9 || slots?.Length != 6 || plots?.Length != 6) return false;
+            if (owns?.Length != EquipmentCount || slots?.Length != 6 || plots?.Length != 6) return false;
             for (int i=0; i<6; i++)
             {
                 Slot s=slots[i];

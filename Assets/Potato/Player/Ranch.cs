@@ -65,6 +65,10 @@ namespace Potato
             Look();
             yard.Hands(eye.transform);
             yard.InitFieldwork();
+            yard.BuildFieldMachines();
+            yard.MakeRake();
+            courierPickup=yard.CourierDeparture;
+            intakeHold=0;
             CancelField();
             sound=new Foley(eye.gameObject);
             yard.StartPhysics(body,sound);
@@ -73,6 +77,7 @@ namespace Potato
             gainTime=pickDelay=0;
             stockHighlight=-1; showDelivery=0;
             yard.ShowStock(-1,-1);
+            yard.FieldMachinesView(0);
             yard.Refresh(eye,0);
             yard.Animate(null,0,false);
             yard.DrawTubers(false,null);
@@ -148,7 +153,10 @@ namespace Potato
             if(panFocus) WatchPan(dt);
             else if(atBench) Perform(dt);
             else Explore(dt);
+            game.TickFieldMachines(dt,workingBed);
+            yard.FieldMachinesView(dt);
             StockTick(dt);
+            AutomationTick(dt);
             yard.Refresh(eye,dt);
             yard.DrawTubers(atBench,aim);
             bool hot=!f.slots[3].batch.Empty && !f.slots[3].Ready(3);
@@ -215,7 +223,7 @@ namespace Potato
             if(!t) return ("",0);
             int i=t.index;
             if(t.kind==Kind.Potato) return ("Chwyć ziemniaka",.01f);
-            if(t.kind==Kind.Stock) return ("Magazyn",.01f);
+            if(t.kind==Kind.Stock || t.kind==Kind.Cellar) return ("Magazyn",.01f);
             if(t.kind==Kind.Bucket) return (bucketPick>0?"E   Wiadro       LPM   Ziemniak":"Podnieś wiadro",.15f);
             if(t.kind==Kind.Shop) return ("Sprzęt i finanse",.13f);
             if(t.kind==Kind.Sale && f.Quote(rules)==0 && f.cash<2) return ("Pomóż rozładować dostawę   +10 zł",3);
@@ -239,7 +247,7 @@ namespace Potato
                             return (s.elapsed<Farm.Perfect?"Wyjmij wcześniej":s.elapsed>Farm.Burn?"Wyjmij przypalone chipsy":"Wyjmij teraz!",.12f);
                         }
                         if(s.Ready(i)) return ("Odbierz produkt",.21f);
-                        return ("Praca maszyny  •  "+Mathf.CeilToInt(rules.machines[i].seconds-s.elapsed)+" s",0);
+                        return ("Praca maszyny  •  "+Mathf.CeilToInt(game.SecondsLeft(i))+" s",0);
                     }
                     if(f.hand.Empty || (int)f.hand.stage!=i) return ("Potrzebne  •  "+rules.products[i].label,0);
                     return f.owns[i]?("Załaduj maszynę",.34f):(rules.recipes[i].verb,rules.recipes[i].seconds);

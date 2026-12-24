@@ -89,20 +89,25 @@ namespace Potato
             }
             cargo.Show(scooped,panGrip.gameObject.activeSelf && !hot && f.hand.stage==Stage.Fried?f.hand:default,
                 root,FryCenter+Vector3.up*basketHeight);
-            if(!hot || !goods[3].shape) return;
-            Transform batch=goods[3].shape;
-            float wobble=.012f*Mathf.Sin(16*t);
+            var view=hot?goods[3]:scooped;
+            if(!view.shape) return;
+            Transform batch=view.shape;
+            float wobble=hot?.012f*Mathf.Sin(16*t):0;
             batch.position=FryCenter+new Vector3(side,wobble+basketHeight+Mathf.Abs(side)*.39f,0);
             batch.rotation=strainer.rotation;
-            float pour=Mathf.Clamp01(t/.34f);
+            float pour=hot?Mathf.Clamp01(t/.34f):1;
             if(pour<1)
                 batch.position=Vector3.Lerp(pail.position,batch.position,pour)+Vector3.up*(Mathf.Sin(pour*Mathf.PI)*.17f);
-            for(int i=0;i<batch.childCount;i++)
+            // Concentric rings of 1, 6 and 13 stacks all fit inside the basket.
+            bool outer=view.count>7;
+            for(int i=0;i<view.count;i++)
             {
                 var stack=batch.GetChild(i);
-                float a=i*2.399f+t*.14f+shake*.45f;
-                float r=i==0?0:.146f;
-                stack.localPosition=new Vector3(Mathf.Cos(a)*r,.01f+Mathf.Sin(t*8+i)*.013f,Mathf.Sin(a)*r);
+                int ring=i==0?0:i<7?1:2;
+                float a=(ring==2?(i-7)*2*Mathf.PI/13f+.23f:(i-1)*Mathf.PI/3)+t*.14f+shake*.45f;
+                float r=ring*(outer?.114f:.154f);
+                stack.localScale=Vector3.one*(outer?.63f:.86f);
+                stack.localPosition=new Vector3(Mathf.Cos(a)*r,.01f+Mathf.Sin(t*8+i)*.009f,Mathf.Sin(a)*r);
                 stack.localRotation=Quaternion.Euler(Mathf.Sin(i+t*5)*9,20*i+t*12,shake*16);
             }
         }

@@ -143,7 +143,9 @@ namespace Potato
                 m.Round(tr,0,0,0,.152f,.149f,.198f,"EBAB76");
                 m.Round(tr,tr==left?.044f:-.044f,.054f,.01f,.061f,.063f,.12f,"F4B886");
             }
-            pail=Pail(left,new Vector3(0,-.218f,.01f));
+            pail=Pail(left,Vector3.zero);
+            pail.localRotation=Quaternion.Euler(-28,0,0);
+            pail.localPosition=pail.localRotation*new Vector3(0,-.218f,.01f);
             bucket=Hit(Kind.Bucket,0,Vector3.zero,new Vector3(.54f,.58f,.54f),true);
             spade=m.Group(right,"Łopatka",Vector3.zero);
             m.Box(spade,0,.028f,.12f,.052f,.055f,.39f,Wood);
@@ -184,7 +186,8 @@ namespace Potato
             if(pail.parent!=carrier)
             {
                 pail.SetParent(carrier,false);
-                pail.localPosition=f.carrying?new Vector3(0,-.218f,.01f):Vector3.up*.065f;
+                pail.localRotation=f.carrying?Quaternion.Euler(-28,0,0):Quaternion.identity;
+                pail.localPosition=f.carrying?pail.localRotation*new Vector3(0,-.218f,.01f):Vector3.up*.065f;
             }
             Vector3 inPail=Vector3.up*.063f;
             if(intoPail && passTime>0) inPail=pail.InverseTransformPoint(Travel(pail.TransformPoint(inPail)));
@@ -241,7 +244,7 @@ namespace Potato
             if(!f.owns[Farm.Worker]) return;
             if(!worker.gameObject.activeSelf) worker.gameObject.SetActive(true);
             int next=game.WorkerTarget();
-            Vector3 dest=next==6?new Vector3(-5.6f,0,3.54f):next<0?worker.position:
+            Vector3 dest=next==7?new Vector3(-6.55f,0,Handling.CellarZ(0)):next==6?new Vector3(-5.6f,0,3.54f):next<0?worker.position:
                 beds[next].transform.position+Vector3.back*1.44f;
             dest.y=0;
             float speed=1+Mathf.Min(.6f,f.xp*.045f);
@@ -269,17 +272,18 @@ namespace Potato
             }
             else if(next>=0)
             {
-                var point=next==6?crate.transform.position:beds[next].transform.position;
+                var point=next==7?CellarMouth(0):next==6?crate.transform.position:beds[next].transform.position;
                 point.y=worker.position.y;
                 worker.LookAt(point);
                 task+=delta*speed;
                 if(task>=game.rules.machines[Farm.Worker].seconds)
                 {
                     var load=f.workerLoad;
-                    if(game.WorkerAction(next) && next==6)
+                    if(game.WorkerAction(next) && next>=6)
                     {
                         bool toWasher=f.owns[0] && f.slots[0].batch.items==load.items;
-                        TransferEffect(load,true,workerPail.position,toWasher?goods[0]:stockViews[1]);
+                        if(next==7) PourEffect(load,load.count);
+                        else TransferEffect(load,true,workerPail.position,toWasher?goods[0]:stockViews[1]);
                     }
                     task=0;
                 }
@@ -317,7 +321,7 @@ namespace Potato
                 if(i<5) belts[i].gameObject.SetActive(f.owns[i]&&f.owns[i+1]);
                 var slot=f.slots[i];
                 bool busy=!slot.batch.Empty && !slot.Ready(i);
-                if(busy) rotors[i].Rotate(0,0,220*delta);
+                if(busy) rotors[i].Rotate(0,0,220*f.Power*delta);
                 indicators[i].sharedMaterial=m.Paint(busy?Gold:slot.batch.Empty?Pine:"9BEC6C");
                 float h=f.owns[i]?1.7f:1.425f;
                 float bob=busy?.028f*Mathf.Sin(Time.time*12):0;
@@ -328,6 +332,7 @@ namespace Potato
                     cargo.Tint(goods[i],slot.elapsed<Farm.Perfect?"FFE39D":
                         slot.elapsed<=Farm.Burn || f.owns[i]?Gold:"934326");
             }
+            ExtrasView(delta);
             StockVisuals(delta);
             FryVisual(delta);
             Steam();

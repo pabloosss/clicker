@@ -14,7 +14,7 @@ namespace Potato.Editor
             {
                 foreach(var bin in actors)
                 {
-                    if(bin.kind!=Kind.Stock) continue;
+                    if(bin.kind!=Kind.Stock && bin.kind!=Kind.Cellar) continue;
                     var model=new GameObject(bin.name);
                     SceneManager.MoveGameObjectToScene(model,test);
                     model.transform.SetPositionAndRotation(bin.transform.position,bin.transform.rotation);
@@ -36,14 +36,17 @@ namespace Potato.Editor
                 Physics.SyncTransforms();
                 var physics=test.GetPhysicsScene();
                 int count=0;
-                for(int bin=0;bin<Farm.StockCount;bin++)
+                for(int target=0;target<Farm.StockCount+2;target++)
                 {
-                    var end=new Vector3(Handling.X(bin),Handling.Lip,Handling.Z(bin));
+                    bool bulk=target>=Farm.StockCount;
+                    int bin=bulk?target-Farm.StockCount:target;
+                    var end=bulk?new Vector3(Handling.CellarX,Handling.CellarLip,Handling.CellarZ(bin)):
+                        new Vector3(Handling.X(bin),Handling.Lip,Handling.Z(bin));
                     foreach(float distance in new[]{.65f,1.35f,2.4f,3.1f})
                     foreach(float offset in new[]{-.36f,.36f})
                     {
-                        var start=end+new Vector3(bin%2==0?-distance:distance,.48f,offset);
-                        TestFlight(physics,body,bin,start,end);
+                        var start=end+new Vector3(!bulk && bin%2==0?-distance:distance,.48f,offset);
+                        TestFlight(physics,body,bin,start,end,bulk);
                         count++;
                     }
                 }
@@ -51,7 +54,7 @@ namespace Potato.Editor
             }
             finally { SceneManager.UnloadSceneAsync(test); }
         }
-        static void TestFlight(PhysicsScene physics,Rigidbody body,int bin,Vector3 start,Vector3 end)
+        static void TestFlight(PhysicsScene physics,Rigidbody body,int bin,Vector3 start,Vector3 end,bool bulk)
         {
             float dt=Time.fixedDeltaTime;
             var delta=end-start;
@@ -67,11 +70,11 @@ namespace Potato.Editor
                 Vector3 a=body.position;
                 physics.Simulate(dt);
                 Vector3 b=body.position;
-                int landed=Handling.Crossing(a.x,a.y,a.z,b.x,b.y,b.z);
+                int landed=bulk?Handling.CellarCrossing(a.x,a.y,a.z,b.x,b.y,b.z):Handling.Crossing(a.x,a.y,a.z,b.x,b.y,b.z);
                 if(landed==bin) return;
                 if(landed>=0) break;
             }
-            throw new InvalidOperationException("Chybiony rzut z "+start+" do "+Handling.BinName(bin));
+            throw new InvalidOperationException("Chybiony rzut z "+start+" do "+(bulk?"magazynu "+bin:Handling.BinName(bin)));
         }
     }
 }

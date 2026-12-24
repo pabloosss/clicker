@@ -25,7 +25,7 @@ namespace Potato
 
     public sealed partial class Farm
     {
-        public const int Capacity=5;
+        public const int Capacity=20;
         public int nextId=1;
         public Tuber grip;
         public List<Loose> loose=new List<Loose>();
@@ -41,8 +41,21 @@ namespace Potato
         public bool Upgrade()
         {
             if(version==SaveVersion) return Valid();
-            if((version!=1 && version!=2) || !BaseValid()) return false;
-            if(shelves!=null && Array.Exists(shelves, b=>!b.Empty)) return false;
+            if(version<1 || version>3 || owns==null || (owns.Length!=9 && owns.Length!=EquipmentCount)) return false;
+            if(!rawStock.Empty || !washedStock.Empty) return false;
+            if(version<3 && shelves!=null && Array.Exists(shelves,b=>!b.Empty)) return false;
+            if(owns.Length==9) Array.Resize(ref owns,EquipmentCount);
+            // Existing workers keep their B1 route until the player changes it.
+            workerToCellar=false;
+            if(!BaseValid()) return false;
+            // Old saves may have left the player, pail or loose crop under the new store.
+            bool InStore(float x,float z) => x>Handling.CellarX-1.11f && x<Handling.CellarX+1.02f &&
+                z>Handling.CellarZ(0)-1.12f && z<Handling.CellarZ(1)+1.12f;
+            if(InStore(playerX,playerZ)) playerX=-6.55f;
+            if(!carrying && InStore(bucketX,bucketZ)) bucketX=-6.55f;
+            if(InStore(workerX,workerZ)) workerX=-6.55f;
+            if(loose!=null)
+                foreach(var p in loose) if(p!=null && p.y<1.08f && InStore(p.x,p.z)) p.x=-6.55f;
             if(version==1)
             {
                 nextId=1;
@@ -51,15 +64,15 @@ namespace Potato
                 Identify(ref hand); Identify(ref rack); Identify(ref crate); Identify(ref workerLoad);
                 foreach(var s in slots) Identify(ref s.batch);
             }
-            // Version 2 already identifies every potato, including those in flight.
-            shelves=new Batch[StockCount-2];
+            // v2 preserves each ID in flight. v3 also preserves the four added shelves.
+            if(version<3) shelves=new Batch[StockCount-2];
             version=SaveVersion;
             return Valid();
         }
         public bool Valid()
         {
             if(version!=SaveVersion || !BaseValid() || loose==null || nextId<=0 ||
-                shelves?.Length!=StockCount-2) return false;
+                shelves?.Length!=StockCount-2 || !EquipmentValid()) return false;
             var ids=new HashSet<int>();
             bool Unique(Tuber t) => t.Valid && t.id<nextId && ids.Add(t.id);
             bool Inspect(Batch b)
@@ -85,7 +98,7 @@ namespace Potato
             }
             foreach(var s in slots) if(!Inspect(s.batch)) return false;
             foreach(var b in shelves) if(!ValidBatch(b) || !Inspect(b)) return false;
-            return Inspect(hand) && Inspect(rack) && Inspect(crate) && Inspect(workerLoad);
+            return CellarValid(Inspect) && Inspect(hand) && Inspect(rack) && Inspect(crate) && Inspect(workerLoad);
         }
     }
 

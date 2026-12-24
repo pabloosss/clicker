@@ -6,6 +6,17 @@ namespace Potato
     public static class Handling
     {
         public const float Lip=.94f, BucketLip=.37f, Drag=.21f, Radius=.079f;
+        public const float CellarX=-7.93f, CellarLip=1.08f;
+        public static float CellarZ(int lane) => -2.72f+1.62f*lane;
+        public static int CellarCrossing(float x0,float y0,float z0,float x1,float y1,float z1)
+        {
+            if(y0<=CellarLip || y1>CellarLip) return -1;
+            float t=(CellarLip-y0)/(y1-y0);
+            float x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;
+            if(Math.Abs(x-CellarX)>.57f) return -1;
+            for(int i=0;i<2;i++) if(Math.Abs(z-CellarZ(i))<.645f) return i;
+            return -1;
+        }
         public static int FlightSteps(float distance,float step) =>
             (int)Math.Ceiling(Math.Max(.50f,Math.Min(.84f,distance/4.4f))/step);
         public static float X(int i) => i%2==0?6.55f:-6.55f;

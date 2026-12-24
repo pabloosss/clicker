@@ -7,7 +7,6 @@ namespace Potato
     {
         readonly Color ink=Hex("162E2C"), cream=Hex("FFF3CD"), yellow=Hex("FFBD39"),
             muted=Hex("A8C6BA"), green=Hex("286858"), dark=Hex("0B211EED");
-        readonly int[] order={6,0,1,2,3,4,5,7,8};
         GUIStyle style;
         float width,height;
         static void Fill(float x,float y,float w,float h,Color color)
@@ -62,12 +61,14 @@ namespace Potato
         {
             if(!f.carrying) return (yard.bucket,f.grip.Present?"Włóż do wiadra":"Podnieś wiadro");
             if(f.grip.Present) return (null,"Ziemniak w dłoni");
+            if(aim && aim.kind==Kind.Cellar && !f.hand.Empty && game.PreviewDeposit()>0)
+                return (aim,"Rozładuj wiadro   × "+game.PreviewDeposit());
             if(f.hand.Empty && !f.owns[3] && !f.slots[3].batch.Empty) return (yard.stations[3],"Pilnuj czasu smażenia");
             if(f.hand.Empty || f.hand.stage<=Stage.Peeled && f.hand.count<Farm.Capacity)
             {
                 var potato=yard.Closest(body.transform.position);
                 if(potato && (f.hand.Empty || (potato.transform.position-body.transform.position).sqrMagnitude<9))
-                    return (potato,"Zbierz ziemniaki   "+f.hand.count+" / 5");
+                    return (potato,"Zbierz ziemniaki   "+f.hand.count+" / "+Farm.Capacity);
             }
             if(!f.hand.Empty)
             {
@@ -75,6 +76,7 @@ namespace Potato
                 if(i==6) return (yard.sale,"Sprzedaj paczki w skupie");
                 if(!f.slots[i].batch.Empty || game.Reserved(i))
                 {
+                    if(game.PreviewDeposit()>0) return (yard.cellarDoors[i],"Odłóż do magazynu przy polu");
                     int bin=game.DepositDestination(body.transform.position.x<0?1:0);
                     if(bin<0) bin=game.DepositDestination(body.transform.position.x<0?0:1);
                     return bin<0?(yard.stations[i],"Magazyn zajęty"):(yard.bins[bin],"Odłóż do "+Handling.BinName(bin));
@@ -82,16 +84,32 @@ namespace Potato
                 return (yard.stations[i],(i+1)+" / 6    "+rules.recipes[i].station);
             }
             for(int i=5;i>=0;i--)
-                if(f.slots[i].Ready(i)&&f.slots[i].belt==0) return (yard.stations[i],"Odbierz  •  "+rules.recipes[i].station);
+            {
+                if(!f.slots[i].Ready(i) || f.slots[i].belt>0) continue;
+                if(i==5 && f.autoPack)
+                {
+                    if(!f.autoCourier && game.DispatchQuote(out int queued)>0)
+                        return (yard.sale,"Wyślij paczki z A   × "+queued);
+                    if(f.autoCourier && f.courierTimer>0)
+                        return (null,DeviceLabel(Farm.Courier));
+                    return (yard.bins[0],"Zwolnij skrzynię na regale A");
+                }
+                return (yard.stations[i],"Odbierz  •  "+rules.recipes[i].station);
+            }
             int stored=-1;
             for(int i=0;i<Farm.StockCount;i++)
             {
                 Batch b=f.Stock(i);
-                if(b.Empty || (i==1 && f.autoWash && b.stage==Stage.Raw && b.done==0)) continue;
+                if(b.Empty || (i%2==0 && f.autoCourier && b.stage==Stage.Packed) || (i==1 && f.autoWash && b.stage==Stage.Raw && b.done==0)) continue;
                 if(stored<0 || b.stage>f.Stock(stored).stage) stored=i;
             }
-            if(game.DispatchQuote(out int ready)>0) return (yard.sale,"Wyślij paczki z A   × "+ready);
+            if(game.DispatchQuote(out int ready)>0 && !f.autoCourier) return (yard.sale,"Wyślij paczki z A   × "+ready);
+            for(int lane=1;lane>=0;lane--)
+                if(!f.Cellar(lane).Empty && !(f.autoIntake && f.owns[lane]) && f.slots[lane].batch.Empty)
+                    return (yard.cellarDoors[lane],"Odbierz z magazynu   × "+game.PreviewWithdrawal(lane));
             if(stored>=0) return (yard.bins[stored],"Odbierz partię z "+Handling.BinName(stored));
+            if(f.autoIntake && game.PreviewWithdrawal(0)>0 && !f.owns[0])
+                return (yard.cellarDoors[0],"Przenieś surowe do zlewu");
             if(f.sold>0 && !f.owns[6] && !f.owns[0] && f.cash>=rules.machines[6].cost &&
                 System.Array.TrueForAll(f.plots,plot=>plot.soil==Soil.Grass))
                 return (yard.shop,"Stać Cię na zraszacze");
@@ -135,29 +153,40 @@ namespace Potato
                 Text(px-33,py-15,66,29,(px<=61?"< ":"")+Mathf.RoundToInt(distance)+" m"+(px>=width-61?" >":""),14,ink,true,TextAnchor.MiddleCenter);
                 Fill(px-2,py+14,4,8,yellow);
             }
+            if(Input.GetKey(KeyCode.Tab)) LineMonitor();
             Fill(width-266,22,242,76,dark);
             int minutes=(420+(int)(f.time*1440/Farm.Day))%1440;
             Text(width-248,29,206,23,$"DZIEŃ {f.day}       {minutes/60:00}:{minutes%60:00}",14,muted,true);
             Text(width-248,48,207,42,f.cash+" zł",28,yellow,true);
             Fill(24,height-96,319,72,dark);
-            string hand=!f.carrying?"Wiadro na ziemi   "+f.hand.count+" / 5":f.hand.Empty?"Puste wiadro":
-                rules.products[(int)f.hand.stage].label+"   × "+f.hand.count;
+            string hand=!f.carrying?"Wiadro na ziemi   "+f.hand.count+" / "+Farm.Capacity:f.hand.Empty?"Wiadro   0 / "+Farm.Capacity:
+                rules.products[(int)f.hand.stage].label+"   "+f.hand.count+" / "+Farm.Capacity;
             Text(41,height-91,288,33,hand,19,cream,true);
             string detail=!f.carrying?"E   Podnieś wiadro":f.hand.Empty?"PPM   Odłóż wiadro":
                 f.hand.done>0?"Wykonano   "+f.hand.done+" / "+f.hand.count:
                 "Jakość   "+f.hand.quality+" / 100"+(f.hand.stage<=Stage.Peeled?"      Q   Wyjmij sztukę":"");
             Text(41,height-60,296,25,detail,14,muted);
+            Fill(24,height-139,319,38,dark);
+            Text(41,height-138,285,32,"Magazyn przy polu   "+f.CellarCount+" / "+f.CellarLimit,16,
+                f.CellarCount==f.CellarLimit?yellow:muted,true);
+            Fill(24,height-104,319f*f.CellarCount/f.CellarLimit,3,yellow);
             PickFeedback();
             Fill(width-311,height-96,287,72,dark);
             Text(width-294,height-88,255,24,f.todaySold>=12?"Premia zdobyta   +18 zł":"Zamówienie   •   12 paczek   +18 zł",15,cream,true);
             Fill(width-293,height-49,184,6,green);
             Fill(width-293,height-49,184*Mathf.Min(1,f.todaySold/12f),6,yellow);
             Text(width-100,height-60,66,25,f.todaySold+" / 12",14,cream,true);
+            if(f.owns[Farm.Courier])
+            {
+                Fill(width-311,height-139,287,38,dark);
+                Text(width-294,height-137,265,30,"Kurier   •   "+DeviceLabel(Farm.Courier),15,muted,true);
+            }
             var action=Describe(aim);
             Fill(cx-4,cy-4,8,8,ink);
             Fill(cx-2.5f,cy-2.5f,5,5,action.duration>0?yellow:cream);
             if(f.grip.Present && AimedThrow) AimArc();
-            if(aim && aim.kind==Kind.Stock) StockHud(cx,cy);
+            if(aim && aim.kind==Kind.Cellar) CellarHud(cx,cy);
+            else if(aim && aim.kind==Kind.Stock) StockHud(cx,cy);
             else if(f.grip.Present || aim && aim.kind==Kind.Potato) GripHud(cx,cy);
             else if(aim && aim.kind==Kind.Plot) FieldHud(cx,cy);
             else if(aim && aim.kind==Kind.Bucket && bucketPick>0)
@@ -187,7 +216,7 @@ namespace Potato
                     "Wyślij też paczki odłożone na regał A",15,n>0?yellow:muted,true,TextAnchor.MiddleCenter);
             }
             Fill(cx-268,height-64,536,32,dark);
-            Text(cx-310,height-63,620,28,"WASD   Ruch       Shift   Bieg       E / LPM   Praca       Esc   Menu",14,cream,true,TextAnchor.MiddleCenter);
+            Text(cx-310,height-63,620,28,"WASD   Ruch      Shift   Bieg      E / LPM   Praca      Tab   Linia      Esc   Menu",14,cream,true,TextAnchor.MiddleCenter);
         }
         void Store()
         {
@@ -197,24 +226,7 @@ namespace Potato
             Text(x+30,y+14,650,55,"Wyposażenie gospodarstwa",30,cream,true);
             Text(x+765,y+14,182,55,f.cash+" zł",26,yellow,true);
             if(Button(x+956,y+21,115,40,"Zamknij")) { Open(Panel.Play); return; }
-            for(int row=0;row<order.Length;row++)
-            {
-                int i=order[row]; var d=rules.machines[i];
-                float top=y+80+row*61;
-                Fill(x+28,top,707,56,ink);
-                Text(x+42,top+3,490,25,d.label,17,cream,true);
-                Text(x+42,top+26,548,23,d.description,14,muted);
-                if(i<6) Text(x+490,top+3,94,25,d.seconds.ToString("0.#")+" s",14,yellow,true);
-                bool busy=i<6&&!f.slots[i].batch.Empty;
-                bool buy=!f.owns[i] && f.cash>=d.cost && !busy;
-                string tag=f.owns[i]?"Kupiono":busy?"Zajęte":d.cost+" zł";
-                if(Button(x+595,top+9,129,38,tag,buy,true) && game.Purchase(i))
-                {
-                    yard.Refresh(eye,0);
-                    Notify("Kupiono  •  "+d.label);
-                    Save(false);
-                }
-            }
+            ShopItems(x+28,y+75);
             x+=766;
             Text(x,y+81,294,34,"Dzisiaj",23,cream,true);
             void Stat(int i,string title,string value)
@@ -234,16 +246,20 @@ namespace Potato
             if(f.owns[7])
             {
                 string state=f.workerPaused?"Wstrzymano":f.rest>0?"Przerwa":game.WorkerTarget()>=0?"Pracuje":
-                    !f.crate.Empty?"Zajęta skrzynia B1":f.cash<6?"Za mało gotówki":"Czeka na plony";
+                    f.cash<4?"Za mało gotówki":!f.workerLoad.Empty?"Czeka na miejsce":
+                    f.workerToCellar && !game.CanStoreCrop(4)?"Magazyn pełny":
+                    !f.workerToCellar && !f.crate.Empty?"Zajęta skrzynia B1":"Czeka na plony";
                 Text(x,y+423,300,30,state+"   •   dostawy "+f.xp,16,muted);
                 if(Button(x,y+464,296,41,f.workerPaused?"Wznów pracę":"Wstrzymaj pracę")) f.workerPaused=!f.workerPaused;
             }
             else Text(x,y+423,300,30,"Możesz zatrudnić ją w sklepie.",16,muted);
             int slots=0,units=0;
             for(int i=0;i<Farm.StockCount;i++) { var b=f.Stock(i); if(!b.Empty) slots++; units+=b.count; }
-            Text(x,y+523,303,28,"Magazyn   "+slots+" / 6 skrzyń   •   "+units+" szt.",16,yellow,true);
-            Text(x,y+554,305,23,"F przy skrzyniach włącza transport",14,muted);
-            Text(x,y+577,304,23,"z myjką lub pakowarką.",14,muted);
+            Text(x,y+518,311,28,"Plony   "+f.CellarCount+" / "+f.CellarLimit+"   •   Wiadro "+f.hand.count+" / "+Farm.Capacity,16,yellow,true);
+            Text(x,y+545,305,23,"Surowe   "+f.rawStock.count+"       Umyte   "+f.washedStock.count,14,cream);
+            Text(x,y+570,305,23,"Regały   "+slots+" / 6 skrzyń   •   "+units+" szt.",14,muted);
+            int quote=game.DispatchQuote(out int ready);
+            Text(x,y+595,313,26,"Do wysyłki   "+ready+" szt.   •   "+quote+" zł",15,cream,true);
         }
         void PauseMenu()
         {

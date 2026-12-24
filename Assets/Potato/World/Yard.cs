@@ -31,6 +31,8 @@ namespace Potato
             Field();
             Trade(cratePrefab);
             Worktops();
+            BuildCellar();
+            BuildExtras();
             m.Merge();
             BuildPaths();
             MakeWorker();

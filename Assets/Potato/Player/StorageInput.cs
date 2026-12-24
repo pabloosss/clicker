@@ -92,8 +92,9 @@ namespace Potato
             Fill(x,y,472,131,dark);
             Fill(x,y,5,131,stockHighlight>=0?yellow:Models.Hex("F98765"));
             Text(x+21,y+6,334,30,Handling.BinName(i)+"   /   "+ProductName(b),18,cream,true);
-            Text(x+345,y+6,103,30,b.count+" / 5",18,muted,true,TextAnchor.MiddleRight);
-            for(int n=0;n<5;n++) Fill(x+22+n*86,y+40,81,4,n<b.count?yellow:green);
+            Text(x+345,y+6,103,30,b.count+" / "+Farm.Capacity,18,muted,true,TextAnchor.MiddleRight);
+            float step=430f/Farm.Capacity;
+            for(int n=0;n<Farm.Capacity;n++) Fill(x+22+n*step,y+40,step-3,4,n<b.count?yellow:green);
             string prompt;
             if(Offering)
                 prompt=stockHighlight>=0?"E   Odłóż "+(f.grip.Present?"ziemniaka":"partię")+" do "+Handling.BinName(stockHighlight):
@@ -113,7 +114,8 @@ namespace Potato
             string mode=pack?"Pakowarka → A1, A2, A3":"B1 → myjka";
             bool enabled=pack?f.autoPack:f.autoWash;
             string detail=f.owns[pack?5:0]?"F   "+(enabled?"Wyłącz":"Włącz")+" automat   •   "+mode:
-                pack?"Podajnik dostępny po zakupie pakowarki":"Maja dostarcza zbiory do B1 lub do myjki";
+                pack?"Podajnik dostępny po zakupie pakowarki":f.workerToCellar?
+                    "Duży magazyn na nieobrane stoi przy polu":"Maja dostarcza zbiory do B1 lub do myjki";
             Text(x+21,y+99,442,26,detail,14,muted);
         }
     }

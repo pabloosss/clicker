@@ -12,7 +12,7 @@ static class WarehouseTests
     public static void Run(Rules rules, Action<bool,string> check)
     {
         Farm f = new Farm { version=1, rack=new Batch(3,90,Stage.Washed), crate=new Batch(4) };
-        check(f.Upgrade() && f.version==3 && f.Stock(0).items==f.rack.items &&
+        check(f.Upgrade() && f.version==Farm.SaveVersion && f.Stock(0).items==f.rack.items &&
             f.Stock(1).items==f.crate.items && f.nextId==8, "Stary magazyn zachowuje oba pojemniki");
         f.version=2;
         f.grip=new Tuber { id=f.nextId++, grade=97 };
@@ -21,7 +21,7 @@ static class WarehouseTests
         var legacy=JsonSerializer.SerializeToNode(f,Options).AsObject();
         legacy.Remove("shelves");
         f=legacy.Deserialize<Farm>(Options);
-        check(f.Upgrade() && f.Upgrade() && f.version==3 && f.Stock(0).done==1 &&
+        check(f.Upgrade() && f.Upgrade() && f.version==Farm.SaveVersion && f.Stock(0).done==1 &&
             f.Stock(1).items[0].id==4 && f.grip.id==8 && f.loose[0].item.id==9 &&
             f.nextId==10 && f.Stock(5).Empty, "Migracja wersji 2 zachowuje numery i postęp");
         var b=new Business(f,rules);
@@ -33,15 +33,22 @@ static class WarehouseTests
         check(b.Deposit(2) && f.Stock(2).items[0].id==8 && !f.grip.Present &&
             !b.Retrieve(2) && b.Retrieve(2,true) && f.grip.id==8 && f.Stock(2).Empty,
             "Odłożenie i podniesienie sztuki bez wiadra");
-        check(b.Deposit(1) && f.Stock(1).count==5 && f.crate.quality==91 &&
+        // Fill to the new capacity while preserving the original four and their IDs.
+        f.hand=new Batch(15,90);
+        f.Identify(ref f.hand);
+        f.carrying=true;
+        var last=f.grip; f.grip=default;
+        check(b.Deposit(1) && f.crate.count==19,"Połączenie dwóch zbiorów w skrzyni");
+        f.grip=last;
+        check(b.Deposit(1) && f.Stock(1).count==Farm.Capacity && f.crate.quality==90 &&
             !b.StoreLoose(1,9) && b.Find(9)!=null, "Pełna skrzynia nie zabiera rzuconej sztuki");
         check(!b.StoreLoose(0,9) && b.StoreLoose(2,9) && !b.StoreLoose(3,9) &&
             f.Stock(2).items[0].id==9 && f.loose.Count==0 && f.Valid(),
             "Jednorazowy odbiór rzutu przez zgodny pojemnik");
         f.carrying=true;
         check(b.Retrieve(1) && !b.Deposit(2) && !b.Retrieve(2) &&
-            f.hand.count==5 && f.Stock(2).count==1, "Brak miejsca blokuje całą operację");
-        check(b.Deposit(3,true) && f.Stock(3).items[0].id==8 && f.hand.count==4 &&
+            f.hand.count==Farm.Capacity && f.Stock(2).count==1, "Brak miejsca blokuje całą operację");
+        check(b.Deposit(3,true) && f.Stock(3).items[0].id==8 && f.hand.count==19 &&
             f.hand.quality==90 && b.Retrieve(2) && f.hand.quality==90,
             "Podział i łączenie przelicza ocenę z indywidualnych bulw");
         before=Save(f);
@@ -61,7 +68,7 @@ static class WarehouseTests
 
         f=new Farm();
         b=new Business(f,rules);
-        f.owns[Farm.Worker]=true;
+        f.owns[Farm.Worker]=true; f.workerToCellar=false;
         f.plots[0].soil=Soil.Ripe;
         f.hand=new Batch(3,95,Stage.Packed);
         check(b.WorkerAction(0) && b.Deposit(1) && !b.WorkerAction(6) &&

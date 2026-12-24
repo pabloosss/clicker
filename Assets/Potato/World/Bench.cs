@@ -12,7 +12,10 @@ namespace Potato
         readonly Vector3[] spray=new Vector3[16];
         readonly Transform[] surfaces=new Transform[6], cues=new Transform[5], saltDots=new Transform[5];
         readonly Transform[,] slices=new Transform[5,5];
-        readonly Transform[] grime=new Transform[7], sleeves=new Transform[5];
+        readonly Transform[] grime=new Transform[21], sleeves=new Transform[5];
+        readonly Transform[] benchAttachments=new Transform[6];
+        int rowStart,rowCount;
+        float incoming;
         Transform bench,toolHand,stream;
         MeshRenderer heater;
         Stroke gesture;
@@ -100,6 +103,42 @@ namespace Potato
             m.Box(seal,0,.003f,0,.162f,.009f,.049f,"DF8343");
             m.Box(seal,.116f,.047f,0,.13f,.043f,.041f,Dark);
             heater=m.Box(seal,0,.052f,0,.127f,.007f,.021f,Gold).GetComponent<MeshRenderer>();
+            // An attachment for each tool spans the three working positions.
+            for(int i=0;i<utensils.Length;i++)
+            {
+                if(i==3) continue;
+                var rail=benchAttachments[i]=m.Group(utensils[i],"Głowica potrójna",Vector3.zero);
+                m.Box(rail,0,.048f,0,.414f,.022f,.027f,Tin);
+                for(int side=-1;side<=1;side+=2)
+                {
+                    float x=side*.194f;
+                    if(i==0)
+                    {
+                        m.Box(rail,x,.046f,0,.144f,.038f,.092f,Oak);
+                        for(int j=-2;j<=2;j++) m.Box(rail,x+j*.027f,.013f,0,.02f,.032f,.085f,Milk);
+                    }
+                    else if(i==1)
+                    {
+                        m.Box(rail,x,.034f,0,.022f,.042f,.025f,Blue);
+                        m.Box(rail,x,.01f,0,.029f,.014f,.12f,Milk);
+                    }
+                    else if(i==2)
+                    {
+                        m.Box(rail,x,.04f,0,.189f,.072f,.016f,Tin);
+                        m.Box(rail,x,.005f,0,.189f,.01f,.018f,Milk);
+                    }
+                    else if(i==4)
+                    {
+                        m.Can(rail,x,.058f,0,.08f,.106f,Milk);
+                        m.Can(rail,x,.012f,0,.082f,.025f,Blue);
+                    }
+                    else
+                    {
+                        m.Box(rail,x,.026f,0,.175f,.048f,.05f,Pine);
+                        m.Box(rail,x,.004f,0,.167f,.008f,.045f,Gold);
+                    }
+                }
+            }
         }
 
         void BuildSurfaces()
@@ -194,24 +233,38 @@ namespace Potato
                 var paint=m.Paint(i==2?"FFE5A4":Gold);
                 for(int n=0;n<5;n++) slices[j,n].GetComponent<MeshRenderer>().sharedMaterial=paint;
             }
-            toolHand.localPosition=new Vector3(RowX(f.hand.done),.18f,0);
+            SetRow(f.hand.done);
+            incoming=0;
+            toolHand.localPosition=new Vector3(f.StrokeSize>1?0:RowX(f.hand.done-rowStart),.18f,0);
         }
-        float RowX(int i) => (i-(f.hand.count-1)*.5f)*.194f;
+
+        // All counters in the simulation refer to the full batch. The five tray
+        // positions are a moving window, including after loading a partial save.
+        void SetRow(int first)
+        {
+            bool triple=f.StrokeSize>1;
+            rowStart=triple?first:first/portions.Length*portions.Length;
+            rowCount=Mathf.Min(triple?f.StrokeSize:portions.Length,f.hand.count-rowStart);
+            var extension=benchAttachments[workIndex];
+            extension.gameObject.SetActive(triple && rowCount>1);
+            extension.localScale=new Vector3(rowCount==2?.59f:1,1,1);
+            incoming=1;
+        }
+        float RowX(int i) => (i-(rowCount-1)*.5f)*.194f;
         public void MoveTool(Stroke input,bool hit,float dt)
         {
             gesture=input;
+            if(hit && f.hand.done>=rowStart+rowCount) SetRow(f.hand.done);
             pulse=hit?1:Mathf.Max(0,pulse-dt*5.8f);
         }
         public Vector3 BenchPosition => bench.position;
 
         Vector3 FeedPoint(int i, Vector3 onBoard)
         {
-            // Stagger the short toss so each potato can be followed from the pail to its spot.
             float t=Mathf.Clamp01(BenchFocus*1.17f-i*.04f);
+            onBoard+=new Vector3(0,.034f*Mathf.Sin(incoming*Mathf.PI),.085f*incoming);
             if(t>=1) return onBoard;
-            float a=i*1.5708f+.78f;
-            Vector3 offset=i==4?Vector3.up*.116f:new Vector3(Mathf.Cos(a)*.127f,.009f,Mathf.Sin(a)*.127f);
-            Vector3 from=bench.InverseTransformPoint(pail.TransformPoint(offset));
+            Vector3 from=bench.InverseTransformPoint(pail.TransformPoint(Cargo.PailPoint(rowStart+i)));
             return Vector3.Lerp(from,onBoard,t)+Vector3.up*(.15f*Mathf.Sin(Mathf.PI*t));
         }
 
@@ -220,23 +273,43 @@ namespace Potato
             Batch b=f.hand;
             int k=workIndex;
             bool complete=(int)b.stage!=k;
-            int done=complete?b.count:b.done;
-            int index=Mathf.Clamp(done-(pulse>.42f?1:0),0,b.count-1);
+            int totalDone=complete?b.count:b.done;
+            if(!complete && totalDone>=rowStart+rowCount && pulse<=.42f) SetRow(totalDone);
+            incoming=Mathf.Max(0,incoming-Time.deltaTime*9);
+            int done=Mathf.Clamp(totalDone-rowStart,0,rowCount);
+            int index=Mathf.Clamp(done-(pulse>.42f?1:0),0,rowCount-1);
             float progress=gesture?.travel??0;
             float kick=Mathf.Sin(pulse*Mathf.PI);
             toolHand.gameObject.SetActive(BenchFocus>.23f);
             MoveUtensil(index,progress,kick);
-            for(int i=0;i<5;i++)
+
+            // Preserve each object's identity until slicing, including the rows
+            // outside the current close-up. The pail itself is hidden in this view.
+            if(b.stage<=Stage.Peeled)
             {
-                bool active=i<b.count;
+                for(int n=0;n<b.count;n++)
+                {
+                    if(n>=rowStart && n<rowStart+rowCount) continue;
+                    Tuber t=b.items[n];
+                    if(n<b.done) t.stage++;
+                    if(t.stage>Stage.Peeled) continue;
+                    var bulb=Resolve(t);
+                    if(bulb.free) Park(bulb);
+                    bulb.flight=0;
+                    if(bulb.model.gameObject.activeSelf) bulb.model.gameObject.SetActive(false);
+                }
+            }
+            for(int i=0;i<portions.Length;i++)
+            {
+                bool active=i<rowCount;
                 bool chips=active&&(k==2 && i<done || k==4 || k==5 && i>=done);
                 bool packed=active && k==5 && i<done;
-                float fly=done-1==i?kick:0;
+                float fly=i>=done-f.StrokeSize && i<done?kick:0;
                 portions[i].gameObject.SetActive(chips);
                 wraps[i].gameObject.SetActive(packed);
                 sleeves[i].gameObject.SetActive(k==5 && active && !packed);
                 sleeves[i].localPosition=new Vector3(RowX(i),.006f,0);
-                cues[i].gameObject.SetActive(active && i==done);
+                cues[i].gameObject.SetActive(active && i>=done && i<done+f.StrokeSize);
                 cues[i].localPosition=new Vector3(RowX(i),.012f,-.179f);
                 if(chips) ArrangeSlices(i,done,fly);
                 if(packed)
@@ -246,27 +319,29 @@ namespace Potato
                 }
                 if(active && !packed && !chips && b.stage<=Stage.Peeled)
                 {
-                    Tuber t=b.items[i];
+                    Tuber t=b.items[rowStart+i];
                     if(!complete && i<done) t.stage++;
                     Vector3 center=new Vector3(RowX(i),.077f+.016f*fly,0);
-                    float roll=i==done?progress*(k==0?140:32):0;
-                    Place(t,bench.TransformPoint(FeedPoint(i,center)),Quaternion.Euler(roll,15*(t.id%3-1),5*fly));
+                    float roll=i>=done && i<done+f.StrokeSize?progress*(k==0?140:32):0;
+                    Place(t,bench.TransformPoint(FeedPoint(i,center)),Quaternion.Euler(roll,15*(t.id%3-1),5*fly),
+                        Mathf.Lerp(PailScale,1,BenchFocus));
                 }
             }
             for(int j=0;j<grime.Length;j++)
             {
-                bool show=k==0 && BenchFocus>.97f && done<b.count && (j+1)>grime.Length*progress;
+                int slot=done+j/7;
+                bool show=k==0 && BenchFocus>.97f && slot<rowCount && j/7<f.StrokeSize && (j%7+1)>7*progress;
                 grime[j].gameObject.SetActive(show);
                 if(!show) continue;
                 float angle=j*2.39f;
-                grime[j].localPosition=new Vector3(RowX(done)+.051f*Mathf.Sin(angle),.133f,.043f*Mathf.Cos(angle));
+                grime[j].localPosition=new Vector3(RowX(slot)+.051f*Mathf.Sin(angle),.133f,.043f*Mathf.Cos(angle));
             }
             Scatter(k,done,kick);
         }
 
         void MoveUtensil(int i,float progress,float kick)
         {
-            float x=RowX(i), z=0, h, roll=0, yaw=28;
+            float x=f.StrokeSize>1?0:RowX(i), z=0, h, roll=0, yaw=28;
             bool active=gesture!=null && gesture.pressed;
             switch(workIndex)
             {
@@ -301,6 +376,7 @@ namespace Potato
                     break;
             }
             // The cutting edge touches the board on the same frame the potato turns to slices.
+            if(f.StrokeSize>1) { yaw=0; roll*=.14f; }
             Vector3 target=new Vector3(x,h,z);
             float follow=1-Mathf.Exp(-32*Time.deltaTime);
             toolHand.localPosition=pulse>=1?target:Vector3.Lerp(toolHand.localPosition,target,follow);
@@ -309,7 +385,7 @@ namespace Potato
 
         void ArrangeSlices(int i,int done,float fly)
         {
-            float compress=workIndex==5 && i==done?(gesture?.travel??0):0;
+            float compress=workIndex==5 && i>=done && i<done+f.StrokeSize?(gesture?.travel??0):0;
             portions[i].localPosition=FeedPoint(i,new Vector3(RowX(i),workIndex==5?.029f:.014f,0));
             portions[i].localScale=new Vector3(1,1-compress*.5f,1);
             for(int j=0;j<5;j++)
@@ -333,7 +409,7 @@ namespace Potato
                 float t=1-pulse,a=j*2.39f;
                 float height=k==4?.083f+.15f*pulse:.018f+.085f*pulse+.097f*kick;
                 float radius=(k==4?.074f:.152f)*t;
-                tr.localPosition=new Vector3(RowX(Mathf.Max(0,done-1))+Mathf.Sin(a)*radius,height,Mathf.Cos(a)*radius);
+                tr.localPosition=new Vector3(RowX(f.StrokeSize>1?j%rowCount:Mathf.Max(0,done-1))+Mathf.Sin(a)*radius,height,Mathf.Cos(a)*radius);
                 tr.localScale=k==1?new Vector3(.017f,.005f,.06f):Vector3.one*(k==0?.015f:.009f);
                 tr.localRotation=Quaternion.Euler(t*270,j*28,0);
                 fleckColors[j].sharedMaterial=m.Paint(k==0?"81DFE6":k==1?"BD6A2B":k==4?Milk:"FFE5A4");

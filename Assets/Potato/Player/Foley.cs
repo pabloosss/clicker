@@ -54,7 +54,7 @@ namespace Potato
             lastHit=Time.time;
             Play(pail,Mathf.Min(.32f,.048f*speed),.79f+next*.06f);
         }
-        public void Bucket(int count) => Play(pail,.58f,1+.065f*count);
+        public void Bucket(int count) => Play(pail,.58f,1+.065f*Mathf.Min(5,count)+.014f*Mathf.Max(0,count-5));
         public void Click() => Play(snap,.34f,1.08f);
         public void Soil()
         {

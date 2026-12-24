@@ -84,6 +84,7 @@ Check(!f.Valid(),"Odrzucenie złej wersji");
 f=new Farm {cash=300};
 b=new Business(f,rules);
 b.Purchase(Farm.Worker);
+f.workerToCellar=false;
 f.workerPaused=true;
 Check(b.WorkerTarget()<0 && !b.WorkerAction(0),"Wstrzymanie pracy");
 f.workerPaused=false;
@@ -105,6 +106,7 @@ Check(!b.Sell() && !b.UseStation(1),"Obowiązkowe wiadro");
 f=new Farm {cash=3000};
 b=new Business(f,rules);
 for(int i=0;i<9;i++) b.Purchase(i);
+f.workerToCellar=false;
 int start=f.cash;
 int harvested=0, paid=0;
 for(int n=0;n<48000;n++)
@@ -157,7 +159,7 @@ f.plots[0].soil=f.plots[1].soil=Soil.Ripe;
 f.plots[1].enriched=true;
 Check(b.Field(0) && b.Field(1) && f.loose.Count==9 && f.Valid(),"Dwa zbiory o różnej jakości");
 for(int i=0;i<5;i++) b.Pick(f.loose[0].item.id,true);
-Check(f.hand.quality==92 && !b.Pick(f.loose[0].item.id,true) && f.loose.Count==4,"Pełne wiadro pozostawia pozostałe bulwy na ziemi");
+Check(f.hand.quality==92 && f.hand.count==5 && f.loose.Count==4,"Mieszanie jakości z dwóch grządek");
 Check(b.Withdraw() && f.grip.grade==100 && f.hand.quality==90 && f.hand.count==4,"Wyjęcie dokładnie jednej sztuki z zachowaniem jakości");
 int selected=f.grip.id;
 var toss=new Loose {x=2,y=1,z=3,vx=3,vy=1,vz=4,rx=12,wy=4};
@@ -167,7 +169,16 @@ Check(f.Valid() && b.Find(selected).vz==4 && b.Find(selected).rx==12 && b.Find(s
 Check(!b.Catch(selected),"Wiadro w dłoni nie łapie rzutów z ziemi");
 f.carrying=false;
 Check(b.Catch(selected) && !b.Catch(selected) && f.hand.quality==92,"Trafienie do odłożonego wiadra");
-Check(!b.Catch(f.loose[0].item.id) && f.loose.Count==4,"Przepełnienie po rzucie nie gubi sztuki");
+var capacityFarm=Restore(f);
+var full=new Business(capacityFarm,rules);
+for(int i=0;i<4;i++){ capacityFarm.plots[0].soil=Soil.Ripe; full.Field(0); }
+while(capacityFarm.hand.count<Farm.Capacity)
+    if(!full.Catch(capacityFarm.loose[0].item.id)) throw new Exception("Wiadro nie przyjmuje plonu");
+int spare=capacityFarm.loose[0].item.id;
+Check(capacityFarm.hand.count==20 && !full.Catch(spare) && capacityFarm.loose.Count==5 &&
+    capacityFarm.Valid(),"Pełne wiadro odbija 21. sztukę bez straty");
+capacityFarm.carrying=true;
+Check(!full.Pick(spare,true) && full.Find(spare)!=null,"Pełne wiadro pozostawia pozostałe bulwy na ziemi");
 Check(Business.ThroughRim(-.6f,.2f,0,.6f,-.2f,0) && !Business.ThroughRim(0,.1f,.32f,0,-.1f,.32f) &&
     !Business.ThroughRim(0,-.2f,0,0,.2f,0),"Przecięcie otworu wiadra tylko z góry");
 f.carrying=true;
@@ -227,3 +238,7 @@ WarehouseTests.Run(rules,Check);
 HandlingTests.Run(rules,Check);
 DispatchTests.Run(rules,Check);
 FlowTests.Run(rules,Check);
+CellarTests.Run(rules,Check);
+FieldMachineTests.Run(rules,Check);
+EmpireTests.Run(rules,Check);
+ExpansionTests.Run(rules,Check);

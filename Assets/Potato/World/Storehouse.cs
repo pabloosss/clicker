@@ -109,8 +109,8 @@ namespace Potato
                 if(key!=binKeys[i])
                 {
                     binKeys[i]=key;
-                    tags[i].text=stock.Empty?"Wolne":shortLabel[(int)stock.stage]+"\n"+stock.count+" / 5";
-                    for(int j=0;j<5;j++) marks[i,j].sharedMaterial=m.Paint(j<stock.count?Gold:Dark);
+                    tags[i].text=stock.Empty?"Wolne":shortLabel[(int)stock.stage]+"\n"+stock.count+" / "+Farm.Capacity;
+                    for(int j=0;j<5;j++) marks[i,j].sharedMaterial=m.Paint(j*Farm.Capacity<stock.count*5?Gold:Dark);
                 }
                 string color=flashBin==i && flash>0?"ADFF99":chosen==i?Gold:hover==i?Milk:Oak;
                 strips[i].sharedMaterial=m.Paint(color);
@@ -127,7 +127,7 @@ namespace Potato
                 bool bought=f.owns[i==0?5:0];
                 dockRails[i].gameObject.SetActive(bought);
                 dockLamps[i].sharedMaterial=m.Paint(active?"85E78F":Red);
-                string text=!bought?(i==0?"PACZKI":"DOSTAWY MAI"):active?"AUTO   WŁ.":"AUTO   WYŁ.";
+                string text=!bought?(i==0?"PACZKI":f.workerToCellar?"REZERWA":"DOSTAWY MAI"):active?"AUTO   WŁ.":"AUTO   WYŁ.";
                 if(switches[i].text!=text) switches[i].text=text;
             }
             for(int i=0;i<bins.Length;i++)
@@ -171,7 +171,7 @@ namespace Potato
                     if(bodies.TryGetValue(moved.items[i].id,out var v))
                     {
                         v.start=v.target.transform.position;
-                        v.flight=v.duration=(automatic?.48f:.25f)+i*.032f;
+                        v.flight=v.duration=(automatic?.48f:.25f)+i*.012f;
                         v.arc=automatic?.16f:.29f;
                     }
             if(moved.stage<=Stage.Peeled && moved.done==0) return;
@@ -192,10 +192,8 @@ namespace Potato
                     Tuber t=b.items[j];
                     if(j<b.done) t.stage++;
                     if(t.stage>Stage.Peeled) continue;
-                    float a=j*1.57f+.74f;
-                    Vector3 pos=new Vector3(Mathf.Cos(a)*.235f,-.148f,Mathf.Sin(a)*.235f);
-                    if(j==4) pos=new Vector3(.012f,-.143f,.012f);
-                    Place(t,mouths[i]+pos,Quaternion.Euler(7,t.id*61%360,j*5));
+                    Vector3 pos=Cargo.TrayPoint(j,b.count)*1.32f-Vector3.up*.148f;
+                    Place(t,mouths[i]+pos,Quaternion.Euler(3,t.id*61%360,2),.9f);
                 }
             }
         }
