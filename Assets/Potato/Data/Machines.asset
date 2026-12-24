@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   items:
   - label: "Myjka bębnowa"
-    description: "Myje cały zbiór i przyjmuje dostawy od Mai."
+    description: "Myje plon. Klawiszem F przy regale B włączysz podajnik z B1."
     cost: 45
     seconds: 3
   - label: "Obieraczka"
@@ -34,7 +34,7 @@ MonoBehaviour:
     cost: 70
     seconds: 2
   - label: "Pakowarka"
-    description: "Pakuje chipsy i przechowuje gotową partię."
+    description: "Pakuje chipsy. Klawiszem F przy regale A włączysz odbiór paczek."
     cost: 110
     seconds: 4
   - label: "Zraszacze"

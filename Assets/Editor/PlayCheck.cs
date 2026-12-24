@@ -25,6 +25,7 @@ namespace Potato.Editor
             var actors=UnityEngine.Object.FindObjectsOfType<Target>(true);
             Require(Array.FindAll(actors,t=>t.kind==Kind.Station).Length==6,"Niepoprawna liczba stanowisk");
             Require(Array.FindAll(actors,t=>t.kind==Kind.Plot).Length==6,"Niepoprawna liczba grządek");
+            Require(Array.FindAll(actors,t=>t.kind==Kind.Stock).Length==Farm.StockCount,"Brak skrzyń magazynu");
             Physics.SyncTransforms();
             foreach(var t in actors)
             {
@@ -36,7 +37,9 @@ namespace Potato.Editor
                     continue;
                 }
                 bool side=t.kind==Kind.Shop || t.kind==Kind.Sale;
-                Vector3 start=t.transform.position+(side?Vector3.left:Vector3.back)*1.58f;
+                Vector3 approach=side?Vector3.left:Vector3.back;
+                if(t.kind==Kind.Stock) approach=t.index%2==0?Vector3.left:Vector3.right;
+                Vector3 start=t.transform.position+approach*1.58f;
                 start.y=1.65f;
                 var hits=Physics.RaycastAll(start,t.transform.position-start,3.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);
                 Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
@@ -46,20 +49,24 @@ namespace Potato.Editor
             var path=new NavMeshPath();
             Require(NavMesh.CalculatePath(new Vector3(-2.4f,0,-5.09f),new Vector3(-5.6f,0,3.54f),NavMesh.AllAreas,path)
                 && path.status==NavMeshPathStatus.PathComplete,"Brak drogi z pola do garażu");
-            foreach(string clip in new[]{"Pail","Chop","Rustle","Snap"})
+            foreach(string clip in new[]{"Pail","Chop","Rustle","Snap","Wood","Oil","Water"})
                 Require(Resources.Load<AudioClip>("Foley/"+clip),"Brak dźwięku "+clip);
             var sample=new Farm {version=1,cash=37,hand=new Batch(4),workerLoad=new Batch(5)};
             sample.owns[0]=true;
             sample.slots[0].batch=new Batch(5);
             Require(sample.Upgrade(),"Błąd migracji poprzedniego zapisu");
+            sample.shelves[3]=new Batch(5,90,Stage.Packed);
+            sample.autoWash=true;
             sample.hand.done=2;
             sample.grip=new Tuber {id=sample.nextId++,grade=90};
             sample.loose.Add(new Loose {item=new Tuber {id=sample.nextId++,grade=100},y=1.1f,vz=3});
             var restored=JsonUtility.FromJson<Farm>(JsonUtility.ToJson(sample));
-            Require(restored.Valid() && restored.cash==37 && restored.hand.count==4 && restored.hand.done==2 &&
+            Require(restored.Valid() && restored.version==Farm.SaveVersion && restored.autoWash &&
+                restored.Stock(5).stage==Stage.Packed && restored.Stock(5).count==5 && restored.cash==37 && restored.hand.count==4 && restored.hand.done==2 &&
                 restored.grip.id==sample.grip.id && restored.loose.Count==1 && restored.loose[0].vz==3 &&
                 restored.slots[0].batch.count==5 && restored.workerLoad.count==5,"Uszkodzony zapis");
-            Debug.Log("Potato Empire • URP, FPP, cele interakcji, NavMesh i zapis JSON działają.");
+            int flightCount=ThrowCheck.Run(actors);
+            Debug.Log("Potato Empire • URP, FPP, interakcje, NavMesh, zapis JSON i rzuty do skrzyń ("+flightCount+") działają.");
         }
     }
 }

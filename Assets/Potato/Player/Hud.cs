@@ -62,6 +62,7 @@ namespace Potato
         {
             if(!f.carrying) return (yard.bucket,f.grip.Present?"Włóż do wiadra":"Podnieś wiadro");
             if(f.grip.Present) return (null,"Ziemniak w dłoni");
+            if(f.hand.Empty && !f.owns[3] && !f.slots[3].batch.Empty) return (yard.stations[3],"Pilnuj czasu smażenia");
             if(f.hand.Empty || f.hand.stage<=Stage.Peeled && f.hand.count<Farm.Capacity)
             {
                 var potato=yard.Closest(body.transform.position);
@@ -73,14 +74,24 @@ namespace Potato
                 int i=(int)f.hand.stage;
                 if(i==6) return (yard.sale,"Sprzedaj paczki w skupie");
                 if(!f.slots[i].batch.Empty || game.Reserved(i))
-                    return (yard.rack,"Zwolnij wiadro przy skrzyni");
+                {
+                    int bin=game.DepositDestination(body.transform.position.x<0?1:0);
+                    if(bin<0) bin=game.DepositDestination(body.transform.position.x<0?0:1);
+                    return bin<0?(yard.stations[i],"Magazyn zajęty"):(yard.bins[bin],"Odłóż do "+Handling.BinName(bin));
+                }
                 return (yard.stations[i],(i+1)+" / 6    "+rules.recipes[i].station);
             }
-            if(!f.owns[3] && !f.slots[3].batch.Empty) return (yard.stations[3],"Pilnuj czasu smażenia");
             for(int i=5;i>=0;i--)
                 if(f.slots[i].Ready(i)&&f.slots[i].belt==0) return (yard.stations[i],"Odbierz  •  "+rules.recipes[i].station);
-            if(!f.rack.Empty) return (yard.rack,"Odbierz odłożoną partię");
-            if(!f.crate.Empty) return (yard.crate,"Odbierz zbiory Mai");
+            int stored=-1;
+            for(int i=0;i<Farm.StockCount;i++)
+            {
+                Batch b=f.Stock(i);
+                if(b.Empty || (i==1 && f.autoWash && b.stage==Stage.Raw && b.done==0)) continue;
+                if(stored<0 || b.stage>f.Stock(stored).stage) stored=i;
+            }
+            if(game.DispatchQuote(out int ready)>0) return (yard.sale,"Wyślij paczki z A   × "+ready);
+            if(stored>=0) return (yard.bins[stored],"Odbierz partię z "+Handling.BinName(stored));
             if(f.sold>0 && !f.owns[6] && !f.owns[0] && f.cash>=rules.machines[6].cost &&
                 System.Array.TrueForAll(f.plots,plot=>plot.soil==Soil.Grass))
                 return (yard.shop,"Stać Cię na zraszacze");
@@ -98,6 +109,11 @@ namespace Potato
         }
         void Overlay()
         {
+            if(panFocus)
+            {
+                if(!scoop) FryHud(width/2,height-137);
+                return;
+            }
             if(atBench) { WorkHud(); return; }
             float cx=width/2,cy=height/2;
             var guide=Guide();
@@ -140,7 +156,10 @@ namespace Potato
             var action=Describe(aim);
             Fill(cx-4,cy-4,8,8,ink);
             Fill(cx-2.5f,cy-2.5f,5,5,action.duration>0?yellow:cream);
-            if(f.grip.Present || aim && aim.kind==Kind.Potato) GripHud(cx,cy);
+            if(f.grip.Present && AimedThrow) AimArc();
+            if(aim && aim.kind==Kind.Stock) StockHud(cx,cy);
+            else if(f.grip.Present || aim && aim.kind==Kind.Potato) GripHud(cx,cy);
+            else if(aim && aim.kind==Kind.Plot) FieldHud(cx,cy);
             else if(aim && aim.kind==Kind.Bucket && bucketPick>0)
             {
                 Fill(cx-189,cy+54,378,46,dark);
@@ -159,15 +178,13 @@ namespace Potato
                     action.duration>0?TextAnchor.MiddleLeft:TextAnchor.MiddleCenter);
                 if(progress>0) Fill(cx-216,y+44,432*progress,4,yellow);
             }
-            if(!f.owns[3] && !f.slots[3].batch.Empty)
+            if(!f.owns[3] && !f.slots[3].batch.Empty) FryHud(cx,93);
+            if(aim && aim.kind==Kind.Sale)
             {
-                float t=f.slots[3].elapsed;
-                Fill(cx-185,95,370,66,dark);
-                Text(cx-169,99,338,32,t<Farm.Perfect?"Smażenie  •  poczekaj na zielone":t<=Farm.Burn?"Teraz! Wyjmij chipsy":"Przypalone  •  wyjmij z oleju",17,cream,true);
-                Fill(cx-169,138,338,10,Hex(Red));
-                Fill(cx-169,138,169,10,yellow);
-                Fill(cx,138,135,10,Hex("8BDB71"));
-                Fill(cx-171+Mathf.Min(10,t)*33.8f,133,4,20,cream);
+                int revenue=game.DispatchQuote(out int n);
+                Fill(cx-216,cy+100,432,39,dark);
+                Text(cx-208,cy+100,416,39,n>0?"F    Wyślij z A   •   "+n+" szt.    +"+revenue+" zł":
+                    "Wyślij też paczki odłożone na regał A",15,n>0?yellow:muted,true,TextAnchor.MiddleCenter);
             }
             Fill(cx-268,height-64,536,32,dark);
             Text(cx-310,height-63,620,28,"WASD   Ruch       Shift   Bieg       E / LPM   Praca       Esc   Menu",14,cream,true,TextAnchor.MiddleCenter);
@@ -217,13 +234,16 @@ namespace Potato
             if(f.owns[7])
             {
                 string state=f.workerPaused?"Wstrzymano":f.rest>0?"Przerwa":game.WorkerTarget()>=0?"Pracuje":
-                    !f.crate.Empty?"Opróżnij skrzynię":f.cash<6?"Za mało gotówki":"Czeka na plony";
+                    !f.crate.Empty?"Zajęta skrzynia B1":f.cash<6?"Za mało gotówki":"Czeka na plony";
                 Text(x,y+423,300,30,state+"   •   dostawy "+f.xp,16,muted);
                 if(Button(x,y+464,296,41,f.workerPaused?"Wznów pracę":"Wstrzymaj pracę")) f.workerPaused=!f.workerPaused;
             }
             else Text(x,y+423,300,30,"Możesz zatrudnić ją w sklepie.",16,muted);
-            Text(x,y+539,302,26,"Sąsiednie automaty połączą się",15,yellow,true);
-            Text(x,y+562,302,26,"taśmą po zakupie.",15,yellow,true);
+            int slots=0,units=0;
+            for(int i=0;i<Farm.StockCount;i++) { var b=f.Stock(i); if(!b.Empty) slots++; units+=b.count; }
+            Text(x,y+523,303,28,"Magazyn   "+slots+" / 6 skrzyń   •   "+units+" szt.",16,yellow,true);
+            Text(x,y+554,305,23,"F przy skrzyniach włącza transport",14,muted);
+            Text(x,y+577,304,23,"z myjką lub pakowarką.",14,muted);
         }
         void PauseMenu()
         {

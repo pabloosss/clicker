@@ -18,7 +18,7 @@ namespace Potato
             public string paint;
             public int frame;
             public Vector3 start;
-            public float flight;
+            public float flight,duration,arc;
         }
         readonly Dictionary<int,Bulb> bodies=new Dictionary<int,Bulb>();
         readonly List<int> retired=new List<int>();
@@ -51,13 +51,13 @@ namespace Potato
                         .019f,.014f,.019f,"784521");
             }
             view.hull=tr.gameObject.AddComponent<SphereCollider>();
-            view.hull.radius=.079f;
+            view.hull.radius=Handling.Radius;
             view.hull.sharedMaterial=dirt;
             view.hull.enabled=false;
             tr.gameObject.AddComponent<PotatoImpact>().sound=sound;
             view.body=tr.gameObject.AddComponent<Rigidbody>();
             view.body.mass=.18f;
-            view.body.drag=.21f;
+            view.body.drag=Handling.Drag;
             view.body.angularDrag=1.48f;
             view.body.isKinematic=true;
             return view;
@@ -116,15 +116,15 @@ namespace Potato
             if(v.free)
             {
                 v.start=v.body.position;
-                v.flight=.19f;
+                v.flight=v.duration=.19f; v.arc=.16f;
                 Park(v);
             }
             if(v.flight>0)
             {
                 v.flight=Mathf.Max(0,v.flight-Time.deltaTime);
-                float blend=1-v.flight/.19f;
+                float blend=1-v.flight/v.duration;
                 position=Vector3.Lerp(v.start,position,Mathf.SmoothStep(0,1,blend))+
-                    Vector3.up*(Mathf.Sin(Mathf.PI*blend)*.16f);
+                    Vector3.up*(Mathf.Sin(Mathf.PI*blend)*v.arc);
             }
             v.target.transform.SetPositionAndRotation(position,rotation);
         }
@@ -184,17 +184,21 @@ namespace Potato
                 if(asleep && v.sleeping) continue;
                 v.sleeping=asleep;
                 Vector3 a=v.body.position;
-                if(!f.carrying && Business.ThroughRim(p.x-f.bucketX,p.y-.422f,p.z-f.bucketZ,
-                    a.x-f.bucketX,a.y-.422f,a.z-f.bucketZ))
+                if(CatchStock(p,v,ref a)) continue;
+                if(!f.carrying && Business.ThroughRim(p.x-f.bucketX,p.y-Handling.BucketLip,p.z-f.bucketZ,
+                    a.x-f.bucketX,a.y-Handling.BucketLip,a.z-f.bucketZ))
                 {
                     if(game.Catch(p.item.id))
                     {
                         sound.Bucket(f.hand.count);
                         Park(v);
+                        v.start=a;
+                        v.flight=v.duration=.11f;
+                        v.arc=.03f;
                         continue;
                     }
                     // A full or incompatible pail deflects the potato off the rim.
-                    a.y=.45f;
+                    a.y=Handling.BucketLip+.04f;
                     v.body.position=a;
                     v.body.velocity=new Vector3(a.x>=f.bucketX?1.38f:-1.38f,1.41f,.42f);
                     sound.Impact(3);
@@ -214,23 +218,18 @@ namespace Potato
                 p.wx=spin.x; p.wy=spin.y; p.wz=spin.z;
             }
         }
-        public void DrawTubers(Target aim,bool onBench,float progress)
+        public Vector3 GripPosition => right.TransformPoint(-.035f,.055f,.095f);
+        public void DrawTubers(bool onBench,Target aim)
         {
             ++frame;
             if(onBench) DrawBench();
+            DeliveryVisual(Time.deltaTime);
             foreach(var p in f.loose) Free(p,aim);
             if(f.grip.Present)
-                Place(f.grip,right.TransformPoint(-.035f,.055f,.095f),right.rotation);
-            if(!onBench)
-            {
-                bool feed=progress>0 && aim && aim.kind==Kind.Station && f.carrying;
-                Vector3 pos=Vector3.up*.009f;
-                if(feed) pos=Vector3.Lerp(pail.TransformPoint(pos),aim.transform.position+Vector3.up*.94f,progress);
-                DisplayBatch(f.hand,feed?root:pail,pos);
-            }
+                Place(f.grip,GripPosition,right.rotation);
+            if(!onBench) DisplayBatch(f.hand,pail,Vector3.up*.009f);
             DisplayBatch(f.workerLoad,workerPail,Vector3.up*.009f);
-            DisplayBatch(f.crate,root,new Vector3(-6.48f,1.02f,4.59f),true);
-            DisplayBatch(f.rack,root,new Vector3(6.48f,1.02f,4.59f),true);
+            RestingStock();
             for(int i=0;i<3;i++)
             {
                 Slot s=f.slots[i];

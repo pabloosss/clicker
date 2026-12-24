@@ -64,13 +64,18 @@ namespace Potato
             eye.clearFlags=CameraClearFlags.SolidColor;
             Look();
             yard.Hands(eye.transform);
+            yard.InitFieldwork();
+            CancelField();
             sound=new Foley(eye.gameObject);
             yard.StartPhysics(body,sound);
             stroke=null;
+            panFocus=scoop=false;
             gainTime=pickDelay=0;
+            stockHighlight=-1; showDelivery=0;
+            yard.ShowStock(-1,-1);
             yard.Refresh(eye,0);
             yard.Animate(null,0,false);
-            yard.DrawTubers(null,false,0);
+            yard.DrawTubers(false,null);
             aim=last=null;
             progress=saveClock=noticeLeft=0;
             canSave=true;
@@ -78,12 +83,14 @@ namespace Potato
         }
         void Open(Panel p)
         {
+            CancelField();
             panel=p;
             progress=0;
             waitRelease=true;
             Cursor.lockState=p==Panel.Play?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=p!=Panel.Play;
             Time.timeScale=p==Panel.Play?1:0;
+            AudioListener.pause=p!=Panel.Play;
         }
         void Notify(string msg) { notice=msg; noticeLeft=3.1f; }
         void Save(bool message)
@@ -113,6 +120,7 @@ namespace Potato
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
             Time.timeScale=1;
+            AudioListener.pause=false;
         }
         void Look()
         {
@@ -125,6 +133,7 @@ namespace Potato
             noticeLeft-=Time.unscaledDeltaTime;
             if(Input.GetKeyDown(KeyCode.Escape))
             {
+                if(panFocus && panel==Panel.Play) { CancelPan(); return; }
                 if(atBench && panel==Panel.Play) { LeaveWork(); return; }
                 Open(panel==Panel.Play?Panel.Pause:panel==Panel.New?Panel.Pause:Panel.Play);
                 return;
@@ -136,22 +145,43 @@ namespace Potato
             gainTime-=dt;
             game.Tick(dt);
             yard.Work(dt);
-            if(atBench) Perform(dt);
+            if(panFocus) WatchPan(dt);
+            else if(atBench) Perform(dt);
             else Explore(dt);
+            StockTick(dt);
             yard.Refresh(eye,dt);
-            yard.DrawTubers(aim,atBench,progress);
+            yard.DrawTubers(atBench,aim);
+            bool hot=!f.slots[3].batch.Empty && !f.slots[3].Ready(3);
+            sound.Sizzle(hot?Mathf.Clamp01(1-Vector3.Distance(eye.transform.position,yard.stations[3].transform.position)/7):0);
             saveClock+=dt;
             if(saveClock>45) Save(false);
         }
 
         void Drop()
         {
-            Vector3 point=body.transform.position+body.transform.forward*1.14f;
-            point.y=.36f;
-            if(Physics.CheckBox(point,new Vector3(.3f,.32f,.3f),Quaternion.identity,~0,QueryTriggerInteraction.Collide))
-            { Notify("Wybierz wolne miejsce na ziemi"); return; }
-            f.bucketX=point.x; f.bucketZ=point.z; f.carrying=false;
-            Notify("E   Podnieś wiadro      •      LPM   Wyjmij ziemniak");
+            // Try the spot under the reticle, then a short arc around it on the player's side.
+            Vector3 origin=body.transform.position;
+            origin.y=.36f;
+            var view=eye.transform;
+            float reach=view.forward.y<-.12f
+                ?Mathf.Clamp(view.position.y*Vector3.ProjectOnPlane(view.forward,Vector3.up).magnitude/-view.forward.y,.78f,2.2f)
+                :1.14f;
+            for(int i=0;i<9;i++)
+            {
+                float distance=i<3?reach:i<6?1.12f:.76f;
+                float angle=(i%3==0?0:i%3==1?1:-1)*(i<3?19:i<6?33:57);
+                Vector3 dir=Quaternion.AngleAxis(angle,Vector3.up)*body.transform.forward;
+                Vector3 point=origin+dir*distance;
+                if(Mathf.Abs(point.x)>9.48f || point.z< -9.48f || point.z>7) continue;
+                if(Physics.CheckBox(point,new Vector3(.29f,.31f,.29f),Quaternion.identity,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide)) continue;
+                if(Physics.SphereCast(origin,.13f,dir,out _,distance,Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore)) continue;
+                f.bucketX=point.x; f.bucketZ=point.z; f.carrying=false;
+                Notify("E   Podnieś wiadro      •      LPM   Wyjmij ziemniaka");
+                return;
+            }
+            Notify("Wybierz wolne miejsce na ziemi");
         }
         void Use(Target t)
         {
@@ -159,27 +189,22 @@ namespace Potato
             switch(t.kind)
             {
                 case Kind.Bucket: sound.Bucket(f.hand.count); f.carrying=true; break;
-                case Kind.Plot:
-                    Soil before=f.plots[i].soil;
-                    if(game.Field(i) && (before==Soil.Ripe || before==Soil.Grass))
-                    {
-                        yard.DirtBurst(i);
-                        sound.Soil();
-                        if(before==Soil.Ripe) Notify(f.carrying?"Przesuwaj celownik po ziemniakach z wciśniętym E":"Chwyć ziemniak i wrzuć go do wiadra");
-                    }
-                    break;
-                case Kind.Crate: game.TakeCrate(); break;
-                case Kind.Rack: (f.hand,f.rack)=(f.rack,f.hand); break;
                 case Kind.Shop: Open(Panel.Store); break;
                 case Kind.Sale:
                     int money=f.cash;
                     sound.Click();
-                    if(!game.Sell()) game.OddJob();
+                    var sold=f.hand;
+                    if(game.Sell()) yard.ShowSale(sold);
+                    else game.OddJob();
                     Notify("Wpływ   +"+(f.cash-money)+" zł");
                     break;
                 case Kind.Station:
-                    bool fry=i==3&&!f.owns[3]&&!f.slots[3].batch.Empty;
-                    if(game.UseStation(i)) sound.Click();
+                    bool loading=f.slots[i].batch.Empty;
+                    bool fry=i==3&&!f.owns[3]&&!loading;
+                    if(!game.UseStation(i)) break;
+                    if(f.owns[i] || fry) yard.StationTransfer(i,loading);
+                    sound.Click();
+                    if(i==3 && !f.owns[3] && !fry) FollowPan();
                     if(fry && f.hand.stage==Stage.Fried) Notify(f.hand.quality>=80?"Złociste chipsy!":
                         f.hand.quality<50?"Przypalone. Cena będzie niższa.":"Niedosmażone. Cena będzie niższa.");
                     break;
@@ -190,31 +215,14 @@ namespace Potato
             if(!t) return ("",0);
             int i=t.index;
             if(t.kind==Kind.Potato) return ("Chwyć ziemniaka",.01f);
+            if(t.kind==Kind.Stock) return ("Magazyn",.01f);
             if(t.kind==Kind.Bucket) return (bucketPick>0?"E   Wiadro       LPM   Ziemniak":"Podnieś wiadro",.15f);
             if(t.kind==Kind.Shop) return ("Sprzęt i finanse",.13f);
             if(t.kind==Kind.Sale && f.Quote(rules)==0 && f.cash<2) return ("Pomóż rozładować dostawę   +10 zł",3);
             if(!f.carrying && t.kind!=Kind.Plot) return ("Najpierw podnieś wiadro",0);
             switch(t.kind)
             {
-                case Kind.Plot:
-                    Plot p=f.plots[i];
-                    switch(p.soil)
-                    {
-                        case Soil.Grass: return ("Przekop ziemię",.45f);
-                        case Soil.Dug: return f.cash<2?("Brak 2 zł na sadzeniaki",0):("Posadź ziemniaki   −2 zł",.39f);
-                        case Soil.Planted: return ("Podlej konewką",.6f);
-                        case Soil.Wet:
-                            if(p.enriched || f.cash<1) return ("Rośnie  •  "+Mathf.CeilToInt((1-p.growth)*Farm.Growth)+" s",0);
-                            return ("Dodaj nawóz   −1 zł   •   większy plon",.32f);
-                        case Soil.Ripe: return ("Wykop ziemniaki",.46f);
-                    }
-                    break;
-                case Kind.Rack:
-                    if(f.hand.Empty && f.rack.Empty) return ("Miejsce na zapasową partię",0);
-                    return (f.hand.Empty?"Zabierz partię":f.rack.Empty?"Odłóż partię":"Zamień partie",.27f);
-                case Kind.Crate:
-                    if(f.crate.Empty) return ("Skrzynia na zbiory Mai",0);
-                    return f.hand.Empty?("Odbierz ziemniaki ze skrzyni",.35f):("Potrzebujesz pustego wiadra",0);
+                case Kind.Plot: return (FieldLabel(i),.01f);
                 case Kind.Sale:
                     int price=f.Quote(rules);
                     if(price>0) return ((f.hand.stage==Stage.Raw?"Sprzedaj ziemniaki":"Sprzedaj paczki")+"   +"+price+" zł",.48f);
@@ -224,7 +232,7 @@ namespace Potato
                     if(game.Reserved(i)||s.belt>0) return ("Transport na taśmie",0);
                     if(!s.batch.Empty)
                     {
-                        if(!f.hand.Empty) return ("Odłóż partię do skrzyni po prawej",0);
+                        if(!f.hand.Empty) return ("Zwolnij wiadro w magazynie",0);
                         if(i==3 && !f.owns[i])
                         {
                             if(s.elapsed<2) return ("Smażenie w toku",0);

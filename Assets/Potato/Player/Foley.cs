@@ -6,12 +6,20 @@ namespace Potato
     public sealed class Foley
     {
         readonly AudioSource[] channels=new AudioSource[6];
-        readonly AudioClip pail,chop,rustle,snap;
+        readonly AudioClip pail,chop,rustle,snap,wood,water;
+        readonly AudioSource oil;
         float lastHit=-1,lastRustle=-1;
         int next;
         public Foley(GameObject listener)
         {
             listener.AddComponent<AudioListener>();
+            wood=Resources.Load<AudioClip>("Foley/Wood");
+            water=Resources.Load<AudioClip>("Foley/Water");
+            oil=listener.AddComponent<AudioSource>();
+            oil.playOnAwake=false;
+            oil.volume=0;
+            oil.loop=true;
+            oil.clip=Resources.Load<AudioClip>("Foley/Oil");
             pail=Resources.Load<AudioClip>("Foley/Pail");
             chop=Resources.Load<AudioClip>("Foley/Chop");
             rustle=Resources.Load<AudioClip>("Foley/Rustle");
@@ -32,6 +40,14 @@ namespace Potato
             s.pitch=pitch;
             s.PlayOneShot(clip,volume);
         }
+        public void Sizzle(float intensity)
+        {
+            if(intensity>0 && !oil.isPlaying) oil.Play();
+            oil.volume=Mathf.MoveTowards(oil.volume,.42f*intensity,Time.unscaledDeltaTime*3);
+            if(intensity<=0 && oil.volume<=0 && oil.isPlaying) oil.Stop();
+        }
+        public void Store() => Play(wood,.63f,1+next*.018f);
+        public void Water() => Play(water,.41f,1.18f);
         public void Impact(float speed)
         {
             if(speed<1.1f || Time.time-lastHit<.065f) return;
@@ -48,7 +64,8 @@ namespace Potato
         }
         public void Work(int station)
         {
-            if(station==2) Play(chop,.54f,1+next*.028f);
+            if(station==0) Play(water,.21f,1.28f+next*.074f);
+            else if(station==2) Play(chop,.54f,1+next*.028f);
             else if(station==1) Play(snap,.34f,1.28f);
             else if(station==5) { Soil(); Click(); }
             else Soil();

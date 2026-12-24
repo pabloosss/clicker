@@ -40,19 +40,26 @@ namespace Potato
 
         public bool Upgrade()
         {
-            if(version==2) return Valid();
-            if(version!=1 || !BaseValid()) return false;
-            nextId=1;
-            loose=new List<Loose>();
-            grip=default;
-            Identify(ref hand); Identify(ref rack); Identify(ref crate); Identify(ref workerLoad);
-            foreach(var s in slots) Identify(ref s.batch);
-            version=2;
+            if(version==SaveVersion) return Valid();
+            if((version!=1 && version!=2) || !BaseValid()) return false;
+            if(shelves!=null && Array.Exists(shelves, b=>!b.Empty)) return false;
+            if(version==1)
+            {
+                nextId=1;
+                loose=new List<Loose>();
+                grip=default;
+                Identify(ref hand); Identify(ref rack); Identify(ref crate); Identify(ref workerLoad);
+                foreach(var s in slots) Identify(ref s.batch);
+            }
+            // Version 2 already identifies every potato, including those in flight.
+            shelves=new Batch[StockCount-2];
+            version=SaveVersion;
             return Valid();
         }
         public bool Valid()
         {
-            if(version!=2 || !BaseValid() || loose==null || nextId<=0) return false;
+            if(version!=SaveVersion || !BaseValid() || loose==null || nextId<=0 ||
+                shelves?.Length!=StockCount-2) return false;
             var ids=new HashSet<int>();
             bool Unique(Tuber t) => t.Valid && t.id<nextId && ids.Add(t.id);
             bool Inspect(Batch b)
@@ -77,6 +84,7 @@ namespace Potato
                     Math.Abs(p.wx)+Math.Abs(p.wy)+Math.Abs(p.wz)<200)) return false;
             }
             foreach(var s in slots) if(!Inspect(s.batch)) return false;
+            foreach(var b in shelves) if(!ValidBatch(b) || !Inspect(b)) return false;
             return Inspect(hand) && Inspect(rack) && Inspect(crate) && Inspect(workerLoad);
         }
     }
@@ -102,21 +110,7 @@ namespace Potato
             for(int i=0;i<f.loose.Count;i++) if(f.loose[i].item.id==id) return f.loose[i];
             return null;
         }
-        public bool Fits(Tuber item) => item.Valid && f.hand.count<Farm.Capacity &&
-            (f.hand.Empty || f.hand.stage==item.stage);
-        void Append(Tuber t)
-        {
-            var b=f.hand;
-            int n=b.count;
-            Array.Resize(ref b.items,n+1);
-            b.items[n]=t;
-            b.stage=t.stage;
-            b.count++;
-            int total=0;
-            foreach(var item in b.items) total+=item.grade;
-            b.quality=total/b.count;
-            f.hand=b;
-        }
+        public bool Fits(Tuber item) => Accepts(f.hand,item);
 
         // Every transfer checks the destination before releasing its source.
         public bool Pick(int id,bool toBucket)
@@ -126,7 +120,7 @@ namespace Potato
             if(toBucket)
             {
                 if(!f.carrying || !Fits(p.item)) return false;
-                Append(p.item);
+                Append(ref f.hand,p.item);
             }
             else f.grip=p.item;
             f.loose.Remove(p);
@@ -135,7 +129,7 @@ namespace Potato
         public bool Pocket(bool atBucket=false)
         {
             if((!f.carrying && !atBucket) || !Fits(f.grip)) return false;
-            Append(f.grip);
+            Append(ref f.hand,f.grip);
             f.grip=default;
             return true;
         }
@@ -150,18 +144,7 @@ namespace Potato
                 index=Array.FindIndex(b.items,t=>t.id==selectedId);
                 if(index<0) return false;
             }
-            f.grip=b.items[index];
-            if(b.count==1) f.hand=default;
-            else
-            {
-                b.count--;
-                Array.Copy(b.items,index+1,b.items,index,b.count-index);
-                Array.Resize(ref b.items,b.count);
-                int total=0;
-                foreach(var item in b.items) total+=item.grade;
-                b.quality=total/b.count;
-                f.hand=b;
-            }
+            f.grip=Extract(ref f.hand,index);
             return true;
         }
         public bool Release(Loose motion)
@@ -176,7 +159,7 @@ namespace Potato
         {
             var p=Find(id);
             if(f.carrying || p==null || !Fits(p.item)) return false;
-            Append(p.item);
+            Append(ref f.hand,p.item);
             f.loose.Remove(p);
             return true;
         }

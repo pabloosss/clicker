@@ -57,7 +57,7 @@ namespace Potato
     {
         public const int Sprinkler = 6, Worker = 7, Land = 8;
         public const float Growth = 22, Day = 480, Perfect = 5, Burn = 9;
-        public int version = 2, cash = 18, day = 1, sold, todaySold, income, expenses, produced, xp;
+        public int version = SaveVersion, cash = 18, day = 1, sold, todaySold, income, expenses, produced, xp;
         public float time, rest, playerX = -2.4f, playerZ = -7.8f, yaw, pitch = 16, workerX = -6, workerZ;
         public float bucketX, bucketZ;
         public bool carrying = true, workerPaused;
@@ -74,9 +74,13 @@ namespace Potato
             if (hand.Empty) return 0;
             if (hand.stage == Stage.Raw) return rules.products[0].price * hand.count;
             if (hand.stage != Stage.Packed) return 0;
-            int price = rules.products[6].price + Demand + (hand.quality >= 95 ? 2 :
-                        hand.quality >= 80 ? 1 : hand.quality >= 60 ? 0 : -3);
-            return Math.Max(2, price) * hand.count + BonusAt(hand.count);
+            return PackPrice(rules, hand.quality) * hand.count + BonusAt(hand.count);
+        }
+        internal int PackPrice(Rules rules, int quality)
+        {
+            int price = rules.products[6].price + Demand + (quality >= 95 ? 2 :
+                        quality >= 80 ? 1 : quality >= 60 ? 0 : -3);
+            return Math.Max(2, price);
         }
         bool BaseValid()
         {
@@ -96,7 +100,7 @@ namespace Potato
                 Array.TrueForAll(slots, s => s != null && ValidBatch(s.batch)) &&
                 ValidBatch(hand) && ValidBatch(crate) && ValidBatch(workerLoad) && ValidBatch(rack);
         }
-        static bool ValidBatch(Batch b) => b.count >= 0 && b.count <= 5 && (int)b.stage >= 0 &&
+        static bool ValidBatch(Batch b) => b.count >= 0 && b.count <= Capacity && (int)b.stage >= 0 &&
             (int)b.stage <= 6 && b.quality >= 0 && b.quality <= 100;
     }
 }

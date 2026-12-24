@@ -26,6 +26,12 @@ namespace Potato
             {
                 normal=hit.collider.GetComponent<Target>();
                 if(normal && (normal.kind==Kind.Potato || normal.kind==Kind.Bucket)) return normal;
+                if(normal && normal.kind==Kind.Stock)
+                {
+                    if(!f.grip.Present && Physics.Raycast(ray,out var front,Reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                        && front.collider.TryGetComponent<Target>(out var loose) && loose.kind==Kind.Potato) return loose;
+                    return normal;
+                }
                 if(hit.collider.isTrigger && Physics.Raycast(ray,out var solid,Reach,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 {
                     var item=solid.collider.GetComponent<Target>();
@@ -61,24 +67,62 @@ namespace Potato
             Vector3 p=eye.WorldToViewportPoint(aim.transform.position);
             gainX=p.x; gainY=1-p.y;
         }
-        string FitError() => f.hand.count>=Farm.Capacity?"Wiadro jest pełne":"W wiadrze jest inny produkt";
-        void Throw(bool toss)
+        string FitError() => f.hand.done>0?"Dokończ rozpoczętą partię":
+            f.hand.count>=Farm.Capacity?"Wiadro jest pełne":"W wiadrze jest inny produkt";
+        bool AimedThrow => aim && (aim.kind==Kind.Stock || aim.kind==Kind.Bucket && !f.carrying);
+        bool ClearToCatch => aim.kind==Kind.Stock?game.CanDeposit(aim.index):game.Fits(f.grip);
+        int Launch(bool toss,out Vector3 pos,out Vector3 vel)
         {
             Transform cam=eye.transform;
             Vector3 dir=cam.forward;
-            float distance=.52f;
-            if(Physics.SphereCast(cam.position,.09f,dir,out var hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                distance=Mathf.Max(.014f,hit.distance-.025f);
-            Vector3 pos=cam.position+dir*distance;
-            Vector3 vel=toss?dir*6.6f+Vector3.up*1.35f:dir*.6f;
-            if(toss && aim && aim.kind==Kind.Bucket && !f.carrying)
+            Vector3 offset=yard.GripPosition-cam.position;
+            pos=cam.position+offset;
+            if(Physics.SphereCast(cam.position,.09f,offset.normalized,out var hit,offset.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                pos=cam.position+offset.normalized*Mathf.Max(.014f,hit.distance-.025f);
+            vel=toss?dir*6.6f+Vector3.up*1.35f:dir*.6f;
+            if(toss && AimedThrow)
             {
-                Vector3 delta=new Vector3(f.bucketX,.422f,f.bucketZ)-pos;
-                float time=Mathf.Clamp(delta.magnitude/4.5f,.5f,.95f);
-                vel=delta/time-Physics.gravity*(.5f*time);
-                vel.x*=1+.11f*time; vel.z*=1+.11f*time;
+                Vector3 target=aim.kind==Kind.Stock?yard.Mouth(aim.index):new Vector3(f.bucketX,Handling.BucketLip,f.bucketZ);
+                Vector3 delta=target-pos;
+                float step=Time.fixedDeltaTime;
+                int steps=Handling.FlightSteps(delta.magnitude,step);
+                vel=new Vector3(Handling.LaunchSpeed(delta.x,0,Handling.Drag,step,steps),
+                    Handling.LaunchSpeed(delta.y,Physics.gravity.y,Handling.Drag,step,steps),
+                    Handling.LaunchSpeed(delta.z,0,Handling.Drag,step,steps));
+                return steps;
             }
+            return 0;
+        }
+        void Throw(bool toss)
+        {
+            Launch(toss,out var pos,out var vel);
             game.Release(new Loose {x=pos.x,y=pos.y,z=pos.z,vx=vel.x,vy=vel.y,vz=vel.z,wx=4,wy=2,wz=-5});
+        }
+        // Preview the same damped arc as the throw, clipped by solid obstacles.
+        void AimArc()
+        {
+            int steps=Launch(true,out Vector3 pos,out Vector3 vel);
+            float dt=Time.fixedDeltaTime;
+            int samples=Mathf.Min(10,steps);
+            Vector3 last=pos;
+            int mark=1;
+            Color dot=ClearToCatch?Models.Hex("B3FF89"):Models.Hex("FF7951");
+            for(int i=1;i<=steps;i++)
+            {
+                vel=(vel+Physics.gravity*dt)*(1-Handling.Drag*dt);
+                pos+=vel*dt;
+                if(i*samples<mark*steps) continue;
+                if(Physics.Linecast(last,pos,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) break;
+                last=pos;
+                Vector3 p=eye.WorldToViewportPoint(pos);
+                if(p.z<=0) break;
+                float size=mark==samples?10:4;
+                float x=p.x*width-size*.5f,y=(1-p.y)*height-size*.5f;
+                Fill(x-1,y-1,size+2,size+2,ink);
+                Fill(x,y,size,size,dot);
+                mark++;
+            }
         }
         void Explore(float dt)
         {
@@ -96,6 +140,7 @@ namespace Potato
                 yard.SelectFromPail(new Ray(eye.transform.position,eye.transform.forward)):0;
             Interact(dt);
             yard.Animate(aim,progress,move.sqrMagnitude>0);
+            yard.FieldMotion(dt);
         }
         void Interact(float dt)
         {
@@ -104,13 +149,34 @@ namespace Potato
             bool secondary=Input.GetMouseButtonDown(1);
             if(!pressed) waitRelease=false;
             pickDelay-=dt;
+            if(f.grip.Present || secondary || Input.GetKeyDown(KeyCode.Q) || (aim && aim.kind!=Kind.Plot)) CancelField();
+            if(aim && aim.kind==Kind.Sale && Input.GetKeyDown(KeyCode.F))
+            {
+                int payout=game.DispatchQuote(out int count);
+                if(payout>0)
+                {
+                    yard.ShowShipment();
+                    int money=game.Dispatch();
+                    sound.Store();
+                    Notify("Wysłano "+count+" paczek   +"+money+" zł");
+                }
+                else Notify("Brak gotowych paczek w magazynie A");
+                waitRelease=true;
+                return;
+            }
+            if(aim && aim.kind==Kind.Stock && !secondary)
+            {
+                StockInput(tap,key);
+                return;
+            }
             if(f.grip.Present)
             {
                 progress=0;
                 if(key)
                 {
                     bool close=aim && aim.kind==Kind.Bucket;
-                    if(game.Pocket(close)) Pop();
+                    var picked=f.grip;
+                    if(game.Pocket(close)) { yard.MoveOne(picked); Pop(); }
                     else Notify(!f.carrying && !close?"Wyceluj w wiadro":FitError());
                 }
                 else if(tap || secondary) Throw(tap);
@@ -119,13 +185,14 @@ namespace Potato
             }
             if(tap && bucketPick>0)
             {
-                if(game.Withdraw(bucketPick)) sound.Click();
+                if(game.Withdraw(bucketPick)) { yard.MoveOne(f.grip); sound.Click(); }
                 progress=0; waitRelease=true;
                 return;
             }
             if(Input.GetKeyDown(KeyCode.Q))
             {
-                if(!game.Withdraw()) Notify(f.hand.done>0?"Dokończ pracę przy stanowisku":"Potrzebujesz wiadra z całymi ziemniakami");
+                if(game.Withdraw()) { yard.MoveOne(f.grip); sound.Click(); }
+                else Notify(f.hand.done>0?"Dokończ pracę przy stanowisku":"Potrzebujesz wiadra z całymi ziemniakami");
                 progress=0; waitRelease=true;
                 return;
             }
@@ -147,6 +214,7 @@ namespace Potato
                 }
                 return;
             }
+            if(FieldInput(dt,pressed,key || tap)) return;
             var action=Describe(aim);
             if(last!=aim || !pressed || lastAction!=action.label) progress=0;
             last=aim; lastAction=action.label;
@@ -157,8 +225,7 @@ namespace Potato
                 waitRelease=true;
                 return;
             }
-            bool quick=aim.kind==Kind.Bucket || aim.kind==Kind.Shop ||
-                aim.kind==Kind.Station && aim.index==3 && !f.slots[3].batch.Empty;
+            bool quick=aim.kind!=Kind.Sale || f.Quote(rules)>0;
             progress+=quick?1:dt/action.duration;
             if(progress>=1)
             {
@@ -167,20 +234,28 @@ namespace Potato
             }
         }
 
+        float benchFov,approach;
         void BeginWork(int i)
         {
             stroke=new Stroke(i);
             homePosition=eye.transform.position;
             homeRotation=eye.transform.rotation;
-            benchTime=exitTime=0;
-            progress=0;
+            benchFov=eye.fieldOfView;
+            benchTime=exitTime=progress=0;
+            approach=Mathf.Clamp(Vector3.Distance(homePosition,aim.transform.position)*.105f,.24f,.37f);
             yard.OpenBench(i);
         }
         void LeaveWork()
         {
+            // Reverse the same camera path even when cancelling halfway through a zoom.
+            exitTime=Mathf.Min(.21f,Mathf.Max(.01f,.21f*benchTime/approach));
+        }
+        void EndWork()
+        {
             stroke=null;
             exitTime=benchTime=progress=0;
             yard.CloseBench();
+            eye.fieldOfView=benchFov;
             eye.transform.localPosition=Vector3.up*1.63f;
             Look();
             waitRelease=true;
@@ -188,29 +263,41 @@ namespace Potato
         }
         void Perform(float dt)
         {
+            if(Input.GetMouseButtonDown(1) && exitTime<=0) LeaveWork();
             benchTime+=dt;
-            Vector3 center=yard.BenchPosition;
-            Vector3 end=center+new Vector3(0,.84f,-.64f);
-            float mix=Mathf.SmoothStep(0,1,Mathf.Clamp01(benchTime/.24f));
-            if(exitTime>0) mix=Mathf.SmoothStep(0,1,Mathf.Clamp01(exitTime/.19f));
-            eye.transform.position=Vector3.Lerp(homePosition,end,mix);
-            eye.transform.rotation=Quaternion.Slerp(homeRotation,Quaternion.LookRotation(center-end),mix);
-            if(Input.GetMouseButtonDown(1)) { LeaveWork(); return; }
             if(exitTime>0)
             {
-                yard.MoveTool(0,0,false,dt);
                 exitTime-=dt;
-                if(exitTime<=0) LeaveWork();
+                if(exitTime<=0) { EndWork(); return; }
+            }
+            Vector3 center=yard.BenchPosition+Vector3.up*.067f;
+            Vector3 end=center+new Vector3(0,.68f,-.53f);
+            float mix=Mathf.SmoothStep(0,1,Mathf.Min(benchTime/approach,exitTime>0?exitTime/.21f:1));
+            // Ease over the lip of the table and keep the full row visible on narrow monitors.
+            eye.transform.position=Vector3.Lerp(homePosition,end,mix)+Vector3.up*(mix*(1-mix)*.36f);
+            eye.transform.rotation=Quaternion.Slerp(homeRotation,Quaternion.LookRotation(center-end),mix);
+            float fov=Mathf.Max(52,2*Mathf.Atan(.74f/(eye.aspect*.86f))*Mathf.Rad2Deg);
+            eye.fieldOfView=Mathf.Lerp(benchFov,fov,mix);
+            yard.BenchFocus=mix;
+            if(exitTime>0)
+            {
+                yard.MoveTool(stroke,false,dt);
                 return;
             }
-            float dx=Input.GetAxisRaw("Mouse X"),dy=Input.GetAxisRaw("Mouse Y");
             bool held=Input.GetMouseButton(0);
-            bool strike=benchTime>.14f && stroke.Step(dt,dx,dy,held,Input.GetMouseButtonDown(0),Input.GetKeyDown(KeyCode.E));
-            yard.MoveTool(held?dx:0,held?dy:0,strike,dt);
+            bool tap=Input.GetMouseButtonDown(0);
+            bool key=Input.GetKeyDown(KeyCode.E);
+            float dx=Input.GetAxisRaw("Mouse X"),dy=Input.GetAxisRaw("Mouse Y");
+            bool strike=stroke.Step(dt,dx,dy,held,tap,key);
+            yard.MoveTool(stroke,strike,dt);
             if(!strike) return;
-            if(!game.UseStation(stroke.station)) { LeaveWork(); return; }
+            if(!game.UseStation(stroke.station)) { EndWork(); return; }
             sound.Work(stroke.station);
-            if((int)f.hand.stage!=stroke.station) exitTime=.43f;
+            if((int)f.hand.stage!=stroke.station)
+            {
+                // Leave enough time to see the last action, including a one-potato batch.
+                exitTime=.43f+Mathf.Max(0,approach-benchTime);
+            }
         }
     }
 }

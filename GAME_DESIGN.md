@@ -10,11 +10,23 @@ Małe gospodarstwo mieści trzy grządki, miejsce na trzy kolejne, otwarty gara�
 
 Wiadro mieści do pięciu sztuk na jednakowym etapie obróbki. Może zawierać ziemniaki z różnych grządek. Jakość partii to średnia ocen bulw zaokrąglona w dół. Z odstawionego wiadra można wybrać konkretną bulwę. Przy rzucie gra wykrywa przecięcie otworu wiadra od góry między krokami fizyki. Pełne wiadro odbija kolejną sztukę. Ziemniak wyrzucony za ogrodzenie wraca na ścieżkę.
 
+## Pole i narzędzia
+
+Łopatka reaguje na pojedyncze uderzenie. Sadzenie kończy się po puszczeniu przycisku nad bruzdą. Przy podlewaniu kolejne pasy grządki ciemnieją, a trzy wskaźniki pokazują ilość wody. Prowadzenie strumienia na boki przyspiesza pracę. Można też trzymać konewkę w miejscu. W trakcie jednej sesji grządka pamięta częściowe podlanie po odsunięciu celownika. Nawóz rozsypuje się jednym ruchem. Podczas zbiorów gracz wybiera siłę wyrzutu przez czas nacisku i ruch w górę. Lekki ruch trzyma ziemniaki blisko grządki.
+
 ## Obróbka ręczna
 
-Zbliżenie na blat pozwala operować myszą bez jednoczesnego obracania kamery. Szorowanie usuwa brud, pionowe ruchy zdejmują skórkę, kliknięcia tną ziemniaki, poziome ruchy doprawiają i zamykają paczki. Każde naciśnięcie E zastępuje jeden ruch. PPM lub Esc przerywa pracę bez utraty ukończonych sztuk. W trakcie częściowej obróbki wyjęcie pojedynczej sztuki jest zablokowane do zakończenia etapu.
+Zbliżenie na blat pozwala operować myszą bez jednoczesnego obracania kamery. Szczotka ściera plamy ziemi. Obieraczka zdejmuje skórkę pionowymi ruchami. Nóż reaguje na kliknięcia i pracuje rytmicznie przy dłuższym wciśnięciu. Solniczka wymaga naprzemiennych ruchów na boki. Zgrzewarka zamyka paczkę po zwolnieniu nacisku, gdy lampka świeci na zielono. Każde naciśnięcie E zastępuje jeden ruch. PPM lub Esc przerywa pracę bez utraty ukończonych sztuk. W trakcie częściowej obróbki wyjęcie pojedynczej sztuki jest zablokowane do zakończenia etapu.
 
-Po podlaniu plony rosną 22 sekundy. Normalny zbiór daje cztery porcje o jakości 90. Nawóz podczas wzrostu zwiększa plon do pięciu porcji o jakości 100. W garnku można wyjąć chipsy po 2 sekundach. Przed piątą sekundą tracą 25 punktów, od 5 do 9 sekund zachowują pełną jakość, później tracą 55 punktów. Przypalone nadal można sprzedać. Frytkownica pilnuje tego samodzielnie.
+Po podlaniu plony rosną 22 sekundy. Normalny zbiór daje cztery porcje o jakości 90. Nawóz podczas wzrostu zwiększa plon do pięciu porcji o jakości 100. Gdy licznik garnka dojdzie do 2 sekund, można wyjąć chipsy. Potrząsanie koszykiem przyspiesza grzanie do początku zielonego pola. Gracz ma zawsze cztery sekundy na idealne wyjęcie. Po odejściu od garnka wskaźnik pozostaje na ekranie w widoku FPP. Przed piątą sekundą tracą 25 punktów, od 5 do 9 sekund zachowują pełną jakość, później tracą 55 punktów. Przypalone nadal można sprzedać. Frytkownica pilnuje tego samodzielnie.
+
+## Magazyn
+
+Sześć opisanych skrzyń ma wspólne reguły. Na jednej skrzyni mieści się pięć całych bulw na tym samym etapie albo pojedyncza partia po krojeniu lub w trakcie pracy. Jakość po połączeniu ziemniaków jest liczona od nowa z ocen sztuk. Przeniesienie partii zachowuje postęp. Licznik miejsc i nazwa produktu są widoczne na skrzyni.
+
+Przy odkładaniu gra sprawdza wskazaną skrzynię i później dwie pozostałe na tym samym regale. Cel widać przed zatwierdzeniem. Gracz może też rzucić pojedynczą bulwę do wybranego pojemnika. Wtedy decyduje przecięcie otworu od góry. Pełny pojemnik albo inny etap obróbki powoduje odbicie. Po rzucie towar nigdy sam nie przeskakuje do sąsiedniej skrzyni.
+
+Podajnik B1 przesyła surowe, jeszcze nieobrabiane bulwy do wolnej myjki. Podajnik pakowarki odkłada gotową partię do pierwszej wolnej skrzyni A1–A3. Oba działają po zakupie maszyny i włączeniu klawiszem F. Po zapełnieniu odbiornika partia czeka na miejscu. W skupie osobno widać wycenę wiadra oraz wysyłki paczek z regału A. Przycisk F przy kupcu wysyła wszystkie gotowe paczki z A. Każda partia ma własną cenę zależną od jakości. Obie drogi sprzedaży korzystają z jednego licznika zamówienia.
 
 ## Finanse
 
@@ -46,7 +58,7 @@ Każdy automat ma jeden bufor. Po załadowaniu przetwarza partię przez czas z k
 | Maja | 85 zł | Uprawa i dostawy, dodatkowe 4 zł za zbiór |
 | Druga działka | 75 zł | Trzy dodatkowe grządki |
 
-Maja zbiera najpierw dojrzałe plony, a następnie zajmuje się podlewaniem i siewem. Dostarcza ziemniaki do wolnej myjki albo do lewej skrzyni. Gracz może zawsze przejąć zadanie. Po każdej dostawie rośnie szybkość pracy i ruchu, maksymalnie o 60%. Co trzy dostawy Maja odpoczywa przez 12 sekund. W sklepie można wstrzymać i wznowić pracę. W prototypie ostatnie paczki odbiera i sprzedaje gracz.
+Maja zbiera najpierw dojrzałe plony, a następnie zajmuje się podlewaniem i siewem. Dostarcza ziemniaki do wolnej myjki albo do skrzyni B1. Gracz może zawsze przejąć zadanie. Po każdej dostawie rośnie szybkość pracy i ruchu, maksymalnie o 60%. Co trzy dostawy Maja odpoczywa przez 12 sekund. W sklepie można wstrzymać i wznowić pracę. Gracz wybiera moment sprzedaży, także po włączeniu obu podajników.
 
 ## Architektura
 
@@ -54,8 +66,14 @@ Maja zbiera najpierw dojrzałe plony, a następnie zajmuje się podlewaniem i si
 - `Products`, `Recipes` i `Machines` są katalogami ScriptableObject. Kolejność pozycji odpowiada etapom produkcji i identyfikatorom zakupów. Zmiana kolejności wymaga migracji.
 - `Ranch` w scenie Farma buduje świat, wiąże zasoby i obsługuje kamerę, sterowanie oraz HUD. `Yard` odpowiada za modele, ścieżki i animacje. Statyczne siatki są łączone według materiału. `PotatoPhysics` przypisuje każdej bulwie obiekt z Rigidbody i SphereCollider aż do krojenia. Luźne sztuki mają aktywną fizykę. W czasie przenoszenia, przy blacie i na taśmach obiekty są kinematyczne. Po krojeniu `Cargo` wyświetla porcje i paczki. Oba rodzaje modeli wracają do swoich pul.
 - `Stroke` rozpoznaje ruchy przy blacie. `Interaction` przełącza kamerę i sterowanie. `Bench` ustawia narzędzia, produkty i efekty. `Foley` odtwarza krótkie odgłosy z Resources/Foley.
-- `SaveGame` zapisuje stan w JSON z plikiem tymczasowym i kopią poprzedniej wersji. Po odtworzeniu świata pracownik ponownie wyznacza cel. Zapis w wersji 2 zachowuje liczbę ukończonych sztuk, zawartość obu dłoni, lot luźnych ziemniaków, wzrost, smażenie, pracę maszyn i postęp na taśmach. Po odczycie wraca zwykły widok FPP. Migracja z wersji 1 nadaje osobne identyfikatory całym ziemniakom w istniejących partiach.
+- `SaveGame` zapisuje stan w JSON z plikiem tymczasowym i kopią poprzedniej wersji. Po odtworzeniu świata pracownik ponownie wyznacza cel. Zapis w wersji 3 zachowuje zawartość sześciu skrzyń, ustawienia podajników, liczbę ukończonych sztuk, zawartość obu dłoni, lot luźnych ziemniaków, wzrost, smażenie, pracę maszyn i postęp na taśmach. Po odczycie wraca zwykły widok FPP. Migracja z wersji 1 nadaje osobne identyfikatory całym ziemniakom w istniejących partiach. Przy migracji z wersji 2 identyfikatory pozostają bez zmian. Dotychczasowe skrzynie przechodzą do A1 i B1.
 - Zmiana rozmiaru buforów, liczby stanowisk albo działek wymaga nowej wersji formatu zapisu i testu migracji.
+
+## Inspiracje projektowe
+
+- [Potato Please](https://store.steampowered.com/app/5266240/Potato_Please/) pokazuje przejście od pracy z pojedynczą bulwą do większej skali. U nas zaczyna się od rzutu do wiadra, a kończy wysyłką z trzech skrzyń.
+- [Supermarket Simulator, aktualizacja Restockers](https://store.steampowered.com/news/app/2670630/view/4149576298034368620) pokazuje przydatność etykiet na półkach. Na naszych skrzyniach widać etap i zajętość, a B1 jest punktem dostaw Mai.
+- [PlateUp!, Smart Grabber](https://wiki.plateupgame.com/appliances/SmartGrabber) pokazuje selektywny transport produktów. Na naszej linii każde połączenie ma z góry określony produkt i warunek odbioru.
 
 ## Kierunek rozwoju
 

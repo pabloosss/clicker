@@ -180,16 +180,25 @@ Check(Work(1) && f.hand.items[4].id==selected && Work(2) && f.hand.items==null &
 int grab=f.loose[0].item.id;
 Check(b.Pick(grab,false) && Restore(f).grip.id==grab && Restore(f).Valid(),"Zapis ziemniaka trzymanego w prawej dłoni");
 var scrub=new Stroke(0);
-Check(!scrub.Step(3,0,0,true,false,false) && !scrub.Step(.1f,3,0,true,false,false) &&
-    scrub.Step(.1f,2,0,true,false,false),"Samo trzymanie przycisku nie myje");
+Check(!scrub.Step(3,0,0,true,false,false) && !scrub.Step(.1f,3,4,false,false,false) &&
+    scrub.Step(.1f,3,4,true,false,false),"Szorowanie liczy ruch pod naciskiem w dowolnym kierunku");
 var peel=new Stroke(1);
-Check(!peel.Step(.2f,12,0,true,false,false) && peel.Step(.2f,0,-5,true,false,false),"Pionowy ruch obierania");
+Check(!peel.Step(.2f,12,0,true,false,false) && peel.Step(.2f,0,-5,true,false,false) &&
+    peel.Step(.2f,0,4,true,false,false),"Obieraczka działa w obie strony i ignoruje ruch poprzeczny");
 var slice=new Stroke(2);
-Check(slice.Step(.2f,0,0,true,true,false) && !slice.Step(.2f,8,2,true,false,false),"Jedno cięcie na kliknięcie");
+Check(slice.Step(.02f,0,0,true,true,false) && !slice.Step(.03f,0,0,false,false,false) &&
+    !slice.Step(.03f,0,0,true,true,false) && slice.Step(.09f,0,0,false,false,false) &&
+    !slice.Step(.4f,0,0,false,false,false),"Szybkie drugie kliknięcie czeka na powrót noża i tnie raz");
+Check(slice.Step(.02f,0,0,true,true,false) && !slice.Step(.18f,0,0,true,false,false) &&
+    slice.Step(.18f,0,0,true,false,false),"Przytrzymanie uruchamia rytmiczne krojenie");
 var shake=new Stroke(4);
+Check(shake.Step(.1f,-6,0,true,false,false) && !shake.Step(.2f,-10,0,true,false,false) &&
+    shake.saltDirection==1 && shake.Step(.2f,4,0,true,false,false),"Sól wypada po naprzemiennych ruchach solniczki");
 var seal=new Stroke(5);
-Check(shake.Step(.1f,-6,0,true,false,false) && seal.Step(.2f,8,0,true,false,false) &&
-    seal.Step(.2f,0,0,false,false,true),"Solenie, pakowanie i alternatywne sterowanie klawiaturą");
+Check(!seal.Step(.1f,9,0,true,true,false) && !seal.Step(.1f,0,0,false,false,false) &&
+    !seal.Step(.3f,0,0,true,true,false) && seal.hot && !seal.Step(1,0,0,true,false,false) &&
+    seal.Step(.02f,0,0,false,false,false) && !seal.hot,"Zgrzewarka zachowuje ciepło i pakuje po zwolnieniu nacisku");
+Check(new[]{0,1,2,4,5}.All(i=>new Stroke(i).Step(.016f,0,0,false,false,true)),"Pojedynczy ruch klawiszem E na każdym blacie");
 
 f=new Farm();
 b=new Business(f,rules);
@@ -212,3 +221,9 @@ for(int i=0;i<55;i++) b.Tick(.1f);
 Check(f.Valid() && f.slots[1].batch.items[3].id==chosen && f.slots[1].batch.items[3].stage==Stage.Peeled,"Tożsamość po przetworzeniu i wczytaniu w drodze");
 for(int i=0;i<50;i++) b.Tick(.1f);
 Check(f.slots[2].batch.items==null && f.slots[2].batch.count==4 && f.Valid(),"Krajalnica przekazuje dokładną liczbę porcji");
+
+FieldTests.Run(Check);
+WarehouseTests.Run(rules,Check);
+HandlingTests.Run(rules,Check);
+DispatchTests.Run(rules,Check);
+FlowTests.Run(rules,Check);

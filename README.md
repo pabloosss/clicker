@@ -13,11 +13,11 @@ Jeżeli po imporcie w projekcie brakuje ustawień URP, wybierz **Potato Empire �
 
 ## Pierwsza partia
 
-1. Podejdź do grządki. Przytrzymaj E lub LPM, żeby przekopać ziemię. Puść i powtórz osobno dla sadzenia i podlewania. Dodaj nawóz. Wzrost trwa 22 sekundy.
-2. Wykop ziemniaki. Przytrzymaj **E** i przesuń celownik po bulwach. Przy zbiorze z nawozem w wiadrze powinno być pięć sztuk. Możesz też chwytać je pojedynczo.
-3. Podejdź do zlewu w garażu. Kliknij blat, aby zbliżyć widok. Przytrzymaj LPM i szoruj myszą. Przejdź do obierania, a potem do krojenia. W każdej chwili możesz wykonać pojedynczy ruch klawiszem E.
-4. Wsyp plasterki do garnka. Gdy staną się złociste, a wskaźnik znajdzie się na zielonym polu, wyjmij je jednym kliknięciem. Dopraw i zapakuj.
-5. Przy czerwonym stoisku **SKUP** sprzedaj paczki. Pięć najlepszych paczek pierwszego dnia daje 45 zł. Po kosztach masz 56 zł. W niebieskim sklepie **SPRZĘT** możesz kupić zraszacze lub myjkę.
+1. Wyceluj w grządkę i kliknij, żeby przekopać ziemię. Przytrzymaj **LPM lub E**, wyceluj i puść, żeby zasadzić ziemniaki. Przytrzymaj przycisk ponownie i przeprowadź strumień wody przez trzy bruzdy. Ciemna ziemia pokazuje, gdzie już dotarła woda.
+2. Kliknij, aby rozsypać nawóz. Po 22 sekundach wzrostu podważ plon i puść. Ruch myszą w górę wzmocni wyrzut. Przytrzymaj **E** i poprowadź celownik po bulwach. Z nawożonej grządki zbierzesz pięć sztuk.
+3. Podejdź do zlewu w garażu. Kliknij blat, żeby zbliżyć widok. Wykonaj ruch pokazany na ekranie. Po umyciu wszystkich ziemniaków przejdź do obierania, a potem do krojenia.
+4. Wsyp plastry do garnka. Gdy wskaźnik znajdzie się na zielonym polu, wyjmij koszyk. Dopraw i zapakuj chipsy.
+5. Przy czerwonym stoisku **SKUP** sprzedaj paczki z wiadra. Pięć najlepszych paczek pierwszego dnia daje 45 zł. Po kosztach masz 56 zł. W niebieskim sklepie **SPRZĘT** możesz kupić zraszacze lub myjkę.
 
 ## Podnoszenie i rzucanie
 
@@ -28,7 +28,7 @@ Jeżeli po imporcie w projekcie brakuje ustawień URP, wybierz **Potato Empire �
 | E na ziemniaku | Włożenie do niesionego wiadra. Przytrzymaj i prowadź celownik po kolejnych sztukach |
 | Q | Wyjęcie sztuki z niesionego wiadra przed rozpoczęciem danej czynności |
 | E z ziemniakiem w dłoni | Włożenie do niesionego lub wskazanego wiadra |
-| LPM / PPM z ziemniakiem w dłoni | Rzut / upuszczenie. Celowanie w odstawione wiadro wspomaga rzut |
+| LPM / PPM z ziemniakiem w dłoni | Rzut / upuszczenie. Celowanie w skrzynię lub odstawione wiadro pokazuje tor i wspomaga rzut |
 | PPM z pustą prawą dłonią | Odstawienie wiadra na wolnym miejscu |
 | E na odstawionym wiadrze | Podniesienie całego wiadra |
 | LPM na podświetlonej bulwie w odstawionym wiadrze | Wyjęcie tej konkretnej sztuki |
@@ -41,17 +41,37 @@ Jeżeli po imporcie w projekcie brakuje ustawień URP, wybierz **Potato Empire �
 | --- | --- |
 | Zlew | Trzymaj LPM i szoruj w dowolnym kierunku |
 | Obieranie | Trzymaj LPM i ruszaj w górę i w dół |
-| Krojenie | Klikaj LPM, jeden ziemniak na kliknięcie |
-| Garnek | Załaduj i wyjmij po 5–9 sekundach |
+| Krojenie | Klikaj LPM albo przytrzymaj go, żeby nóż pracował w równym rytmie |
+| Garnek | Potrząsaj koszykiem na boki, żeby przyspieszyć smażenie. Na zielonym polu kliknij LPM lub E |
 | Solenie | Trzymaj LPM i potrząsaj solniczką na boki |
-| Pakowanie | Trzymaj LPM i przesuwaj narzędzie w poprzek paczki |
+| Pakowanie | Dociśnij zgrzewarkę LPM. Gdy zaświeci się zielona lampka, puść |
 
-**PPM lub Esc** przerywa zbliżenie. Ukończone sztuki pozostają zaliczone. Niedokończoną partię można przełożyć do prawej skrzyni. Skrzynia po lewej służy do odbioru zbiorów Mai. Sąsiednie automaty łączy taśma. Odbieraj gotowe partie, aby zwolnić miejsce.
+Na blatach **E** wykonuje jeden ruch. **PPM lub Esc** kończy zbliżenie i zachowuje ukończone sztuki. Po odejściu od garnka olej dalej się grzeje. Pilnuj wskaźnika na ekranie.
 
-Zapisy z wersji 0.1 są migrowane przy odczycie. Zapis lokalny to `farma-v1.json` w katalogu Unity `Application.persistentDataPath`. Gra trzyma poprzednią kopię z rozszerzeniem `.bak`. Autozapis działa co 45 sekund gry, po zakupie i przy zamykaniu.
+## Magazyn i wysyłka
+
+Po prawej stronie garażu stoi zielony regał **A**, po lewej niebieski **B**. Każdy ma trzy skrzynie po pięć miejsc. Podejdź do skrzyni i wyceluj w nią. Podświetlona krawędź i podpowiedź wskazują, dokąd trafi towar.
+
+| Przycisk | Przy skrzyni |
+| --- | --- |
+| E | Odłóż ziemniaka z prawej dłoni lub partię z niesionego wiadra. Z pustym wiadrem odbierz partię |
+| Q | Odłóż jedną całą bulwę. Gdy nic nie niesiesz lub wiadro jest puste, wyjmij jedną do ręki |
+| R | Dobierz zawartość wskazanej skrzyni do zgodnej partii w wiadrze, jeśli zmieści się w całości |
+| LPM | Z ziemniakiem w dłoni rzuć do wskazanej skrzyni. Z wolną dłonią działa jak E |
+| F | Po zakupie właściwej maszyny włącz lub wyłącz podajnik danego regału |
+
+Przy odkładaniu klawiszem E lub Q gra poszuka miejsca na tym samym regale. Jeśli go zabraknie, zachowasz cały ładunek. Rozpoczętą partię możesz odłożyć do pustej skrzyni i później dokończyć. W fizycznym rzucie liczy się konkretny pojemnik. Zielony tor oznacza zgodny produkt i wolne miejsce, pomarańczowy ostrzega przed odbiciem.
+
+Maja zanosi plony do wolnej myjki albo do **B1**. Podajnik B przenosi surowe ziemniaki z B1 do myjki. Podajnik A odbiera paczki z pakowarki do pierwszej wolnej skrzyni A. Oba są początkowo wyłączone. Przy pełnym regale paczki zostają w pakowarce.
+
+W **SKUPIE** wybierz **E** dla zawartości wiadra lub **F** dla wszystkich gotowych paczek z A1, A2 i A3. Wycenę widać przed sprzedażą. Premia za sprzedaż dwunastej paczki przysługuje raz dziennie.
+
+## Zapis
+
+Format 3 odczytuje zapisy z wersji 0.1 i 0.1.1. Stara prawa skrzynia odpowiada A1, a lewa B1. Zapis lokalny to `farma-v1.json` w katalogu Unity `Application.persistentDataPath`. Gra trzyma poprzednią kopię z rozszerzeniem `.bak`. Autozapis działa co 45 sekund gry, po zakupie i przy zamykaniu.
 
 ## Sprawdzenie projektu
 
 - W katalogu głównym uruchom `dotnet run --project Tests/Logic.csproj` z .NET 8. Testy korzystają z tych samych definicji co scena. SDK .NET 8 potrzebne jest tylko do tych testów.
-- W Unity po starcie Play wybierz **Potato Empire → Sprawdź scenę podczas gry**. Test sprawdza URP, kamerę, trafianie w cele, trasę NavMesh i serializację Unity bez modyfikacji rozgrywki.
+- W Unity po starcie Play wybierz **Potato Empire → Sprawdź scenę podczas gry**. Test sprawdza URP, kamerę, trafianie w cele, trasę NavMesh, siedem odgłosów i serializację Unity. W osobnej scenie fizycznej wykonuje 48 rzutów do kopii skrzyń bez ingerencji w stan farmy.
 - [Projekt gry](GAME_DESIGN.md) · [Postęp i testy ręczne](ROADMAP.md) · [Zasady rozwoju](AGENTS.md)

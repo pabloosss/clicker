@@ -10,9 +10,8 @@ namespace Potato
             tools=new Transform[6], motors=new Transform[6], belts=new Transform[5], rotors=new Transform[6];
         readonly MeshRenderer[] soils=new MeshRenderer[6], indicators=new MeshRenderer[6];
         readonly Cargo.View[] goods=System.Array.ConvertAll(new int[6],i=>new Cargo.View());
-        readonly Cargo.View onRack=new Cargo.View(), inCrate=new Cargo.View(), inHands=new Cargo.View(), inTransit=new Cargo.View();
-        readonly Transform[] droplets=new Transform[9], steam=new Transform[6];
-        readonly Cargo.View lifted=new Cargo.View();
+        readonly Cargo.View inHands=new Cargo.View(), inTransit=new Cargo.View();
+        readonly Transform[] steam=new Transform[6];
         Transform arms, pail, right, left, spade, knife, can, shaker, worker, workerPail, legL, legR, unit;
         NavMeshAgent agent;
         int goal=-1;
@@ -35,7 +34,7 @@ namespace Potato
                 plants[i]=m.Group(t,"Ziemniaki",Vector3.up*.085f);
                 for(int j=-1;j<=1;j++)
                 {
-                    m.Round(t,j*.61f,.07f,0,.43f,.12f,1.3f,"845132");
+                    fieldRows[i,j+1]=m.Round(t,j*.61f,.07f,0,.43f,.12f,1.3f,"845132").GetComponent<MeshRenderer>();
                     for(int s=-1;s<=1;s+=2)
                     {
                         m.Round(plants[i],j*.61f,.1f,s*.32f,.46f,.49f,.52f,"488536");
@@ -85,10 +84,7 @@ namespace Potato
                         m.Box(a,.032f,.12f,-.25f,.31f,.035f,.138f,Tin);
                         break;
                     case 3:
-                        m.Box(a,0,.053f,0,1.07f,.106f,.78f,Dark);
-                        m.Can(a,0,.23f,0,.71f,.29f,Tin);
-                        m.Can(a,0,.377f,0,.65f,.015f,Gold);
-                        m.Box(a,0,.29f,0,1,.08f,.1f,Dark);
+                        BuildFryer(a);
                         break;
                     case 4:
                         m.Can(a,0,.094f,0,.65f,.19f,Tin);
@@ -137,7 +133,6 @@ namespace Potato
         public void Hands(Transform camera)
         {
             arms=m.Group(camera,"Ręce",Vector3.zero);
-            for(int i=0;i<droplets.Length;i++) droplets[i]=m.Round(root,0,0,0,.025f,.055f,.025f,"6FDBF8");
             for(int i=0;i<steam.Length;i++) steam[i]=m.Round(root,0,0,0,.06f,.06f,.06f,Milk);
             left=m.Group(arms,"Lewa",new Vector3(-.29f,-.17f,.64f));
             right=m.Group(arms,"Prawa",new Vector3(.32f,-.24f,.5f));
@@ -191,27 +186,12 @@ namespace Potato
                 pail.SetParent(carrier,false);
                 pail.localPosition=f.carrying?new Vector3(0,-.218f,.01f):Vector3.up*.065f;
             }
-            bool processing=progress>0 && aim && aim.kind==Kind.Station && !f.hand.Empty;
-            cargo.Show(inHands,processing?default:f.hand,pail,Vector3.up*.063f,.87f);
-            Vector3 from=pail.position+Vector3.up*.065f, pos=from;
-            if(processing)
-            {
-                bool feed=f.owns[aim.index] || aim.index==3;
-                float mix=feed?progress:Mathf.Min(1,Mathf.Min(progress,1-progress)*4);
-                Vector3 to=aim.transform.position;
-                to.y=f.owns[aim.index]?1.7f:aim.index==3?1.44f:1.23f;
-                pos=Vector3.Lerp(from,to,mix)+Vector3.up*(Mathf.Sin(mix*Mathf.PI)*.22f+.035f*chop);
-            }
-            cargo.Show(lifted,processing?f.hand:default,root,pos,.92f);
-            for(int i=0;i<droplets.Length;i++)
-            {
-                bool pouring=water && progress>0;
-                droplets[i].gameObject.SetActive(pouring);
-                if(!pouring) continue;
-                float t=Mathf.Repeat(i*.112f+progress*2.7f,1);
-                Vector3 target=aim.transform.position+new Vector3(Mathf.Sin(i)*.27f,.14f,Mathf.Cos(i)*.31f);
-                droplets[i].position=Vector3.Lerp(can.TransformPoint(-.07f,.10f,.51f),target,t*t);
-            }
+            Vector3 inPail=Vector3.up*.063f;
+            if(intoPail && passTime>0) inPail=pail.InverseTransformPoint(Travel(pail.TransformPoint(inPail)));
+            cargo.Show(inHands,f.hand,pail,inPail,.87f);
+        }
+        void Steam()
+        {
             for(int i=0;i<steam.Length;i++)
             {
                 Slot pan=f.slots[3];
@@ -295,7 +275,12 @@ namespace Potato
                 task+=delta*speed;
                 if(task>=game.rules.machines[Farm.Worker].seconds)
                 {
-                    game.WorkerAction(next);
+                    var load=f.workerLoad;
+                    if(game.WorkerAction(next) && next==6)
+                    {
+                        bool toWasher=f.owns[0] && f.slots[0].batch.items==load.items;
+                        TransferEffect(load,true,workerPail.position,toWasher?goods[0]:stockViews[1]);
+                    }
                     task=0;
                 }
             }
@@ -336,13 +321,16 @@ namespace Potato
                 indicators[i].sharedMaterial=m.Paint(busy?Gold:slot.batch.Empty?Pine:"9BEC6C");
                 float h=f.owns[i]?1.7f:1.425f;
                 float bob=busy?.028f*Mathf.Sin(Time.time*12):0;
-                cargo.Show(goods[i],slot.batch,root,new Vector3(-5+2*i+slot.belt*2,h+bob,5.92f));
+                var at=new Vector3(-5+2*i+slot.belt*2,h+bob,5.92f);
+                if(passView==goods[i] && passTime>0) at=Travel(at);
+                cargo.Show(goods[i],slot.batch,root,at);
                 if(i==3 && busy)
                     cargo.Tint(goods[i],slot.elapsed<Farm.Perfect?"FFE39D":
                         slot.elapsed<=Farm.Burn || f.owns[i]?Gold:"934326");
             }
-            cargo.Show(onRack,f.rack,root,new Vector3(6.48f,.98f,4.59f));
-            cargo.Show(inCrate,f.crate,root,new Vector3(-6.48f,.98f,4.59f));
+            StockVisuals(delta);
+            FryVisual(delta);
+            Steam();
         }
     }
 }

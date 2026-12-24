@@ -37,6 +37,23 @@ Zaznaczenie oznacza implementację w kodzie. Testy uruchomieniowe mają osobną 
 - [ ] W Play sprawdzić chwyt z różnych odległości, rzuty do pełnego i pustego wiadra, trafienia w blat, gesty przy różnym DPI i głośność efektów.
 - [ ] W Play wczytać zapis z wersji 0.1, a następnie wykonać zapis i odczyt podczas lotu, pracy przy stole oraz transportu na taśmie.
 
+## 0.1.2 • ręczna produkcja i magazyn
+
+- [x] Łopatka, sadzenie na zwolnienie przycisku, podlewanie trzech bruzd, nawóz i siła wyrzutu przy zbiorze.
+- [x] Rzut od dłoni ze wskazaniem toru i miejsca, odstawianie wiadra przy przeszkodach, animowanie przenoszenia towaru.
+- [x] Plamy ziemi, skórki, rytmiczne cięcie, potrząsanie koszykiem, naprzemienne solenie i zgrzewarka z lampką. Dźwięki wody, drewna i smażenia.
+- [x] Dwa regały po trzy skrzynie, odkładanie po sztuce i partiami, częściowa obróbka, dostawy do B1, dwa podajniki i wysyłka z A.
+- [x] Format zapisu 3 z migracją z formatów 1 i 2.
+
+### Weryfikacja 0.1.2
+
+- [x] Kompilacja skryptów gry i pomocniczego testu rzutów z bibliotekami UnityEngine 2022.3.62 poza edytorem. Sprawdzenie YAML i odwołań zasobów.
+- [x] 128 testów logiki .NET. Obejmują 2000 losowych operacji magazynowych, 216 obliczonych torów do skrzyń i 15 do wiadra. Obliczenia torów pomijają kolizje silnika.
+- [x] Symulacja czterech dób i opróżnienia linii. 15 695 kroków, 41 zatrzymań i wznowień po wysyłce, 524 sprzedane paczki. Co krok sprawdzono stan towaru i pieniędzy. Przybycie Mai do celu jest symulowane.
+- [ ] W Play uruchomić test z menu Potato Empire. Obejmuje 48 dodatkowych rzutów w scenie PhysX z kopiami ścian skrzyń.
+- [ ] W Play sprawdzić tor i odbicia przy pełnej skrzyni i wiadrze, widoczność etykiet, kolizje, tempo ruchów, głośność i zbliżenia na różnych proporcjach obrazu.
+- [ ] Sprawdzić przejście od pierwszego sadzenia do sprzedaży, zapis z wcześniejszej wersji w JsonUtility, wizualny przebieg dostaw i obciążenie w Profilerze.
+
 ## 0.2 • mały biznes
 
 - [ ] Wymienne narzędzia, sadzarka, kopaczka, taczka i ręczne przesypywanie zawartości pojemników.

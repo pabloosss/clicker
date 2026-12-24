@@ -43,6 +43,14 @@ namespace Potato
                 view.stage=b.stage;
                 view.tint=null;
                 view.shape.localScale=Vector3.one*scale;
+                view.shape.localRotation=Quaternion.identity;
+                if(b.stage==Stage.Sliced)
+                    for(int i=0;i<view.shape.childCount;i++)
+                    {
+                        var stack=view.shape.GetChild(i);
+                        stack.localRotation=Quaternion.identity;
+                        stack.localPosition=new Vector3(.112f*Mathf.Cos(i*2.4f),.018f,.112f*Mathf.Sin(i*2.4f));
+                    }
             }
             for(int i=0;i<view.shape.childCount;i++)
             {

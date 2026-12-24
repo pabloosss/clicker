@@ -23,15 +23,18 @@ namespace Potato
         {
             int money = f.Quote(rules);
             if (!f.carrying || money == 0) return false;
-            if (f.hand.stage == Stage.Packed)
-            {
-                f.sold += f.hand.count;
-                f.todaySold += f.hand.count;
-            }
-            Earn(money);
+            RecordSale(money, f.hand.stage == Stage.Packed ? f.hand.count : 0);
             f.hand = default;
             return true;
         }
+
+        void RecordSale(int money, int packs)
+        {
+            f.sold += packs;
+            f.todaySold += packs;
+            Earn(money);
+        }
+
         public bool OddJob()
         {
             if (f.cash >= 2) return false;
@@ -74,12 +77,7 @@ namespace Potato
             return true;
         }
 
-        public bool TakeCrate()
-        {
-            if (!f.carrying || !f.hand.Empty || f.crate.Empty) return false;
-            Transfer(ref f.crate, ref f.hand);
-            return true;
-        }
+        public bool TakeCrate() => f.hand.Empty && Retrieve(1);
 
         static void Transfer(ref Batch source, ref Batch target)
         {

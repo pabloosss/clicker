@@ -17,7 +17,7 @@ MonoBehaviour:
     verb: "Umyj ziemniaki"
     seconds: 1.45
   - station: "Obieranie"
-    verb: "Obierz nożem"
+    verb: "Obierz ziemniaki"
     seconds: 1.7
   - station: "Krojenie"
     verb: "Pokrój w plastry"

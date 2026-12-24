@@ -18,7 +18,7 @@ namespace Potato
         Transform blades;
         Light sun;
         public readonly Target[] beds=new Target[6], stations=new Target[6];
-        public Target shop,sale,crate,rack,bucket;
+        public Target shop,sale,crate,bucket;
 
         public Yard(Transform parent,Business business,Material paint,GameObject cratePrefab)
         {
@@ -218,14 +218,8 @@ namespace Potato
                     m.Can(t,-.46f,1.2f,0,.54f,.07f,Milk);
                 }
             }
-            crate=Hit(Kind.Crate,0,new Vector3(-6.48f,.48f,4.59f),new Vector3(1.14f,.96f,1.04f));
-            rack=Hit(Kind.Rack,0,new Vector3(6.48f,.48f,4.59f),new Vector3(1.14f,.96f,1.04f));
-            foreach(var target in new[]{crate,rack})
-            {
-                var obj=Object.Instantiate(cratePrefab,set);
-                obj.transform.localPosition=target.transform.position-Vector3.up*.48f;
-                m.Sign(set,target==crate?"ZBIORY":"ODŁÓŻ",target.transform.position.x,.49f,4.04f,.19f);
-            }
+            Storage(cratePrefab);
+            MarketDetails();
         }
     }
 }

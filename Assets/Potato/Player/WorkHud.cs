@@ -5,33 +5,42 @@ namespace Potato
     public sealed partial class Ranch
     {
         static readonly string[] Advice={
-            "Trzymaj LPM i szoruj myszą",
-            "Trzymaj LPM i przesuwaj nóż w górę i w dół",
-            "Klikaj LPM, żeby kroić kolejne ziemniaki",
+            "Trzymaj LPM i szoruj szczotką",
+            "Trzymaj LPM i prowadź obieraczkę w górę lub w dół",
+            "Klikaj LPM lub przytrzymaj, żeby kroić rytmicznie",
             "",
             "Trzymaj LPM i potrząsaj solniczką na boki",
-            "Trzymaj LPM i przesuwaj zgrzewarkę na boki"
+            "Przytrzymaj LPM, aż zapali się zielona lampka"
         };
 
         void WorkHud()
         {
             int k=stroke.station;
             float x=width*.5f;
-            int done=exitTime>0?f.hand.count:f.hand.done;
-            Fill(x-210,28,420,65,dark);
-            Text(x-186,36,266,46,rules.recipes[k].station,24,cream,true);
-            Text(x+70,36,113,46,done+" / "+f.hand.count,24,yellow,true,TextAnchor.MiddleRight);
-            float step=386f/f.hand.count;
+            bool complete=(int)f.hand.stage!=k;
+            int done=complete?f.hand.count:f.hand.done;
+            string hint=Advice[k];
+            if(k==4 && stroke.saltDirection!=0)
+                hint=stroke.saltDirection>0?"LPM   Przesuń solniczkę w prawo":"LPM   Przesuń solniczkę w lewo";
+            if(stroke.hot) hint="Puść LPM, żeby zamknąć paczkę";
+            if(complete) hint=rules.products[(int)f.hand.stage].label+"   × "+f.hand.count;
+            else if(exitTime>0) hint="Praca wstrzymana";
+            Color accent=stroke.hot||complete?Models.Hex("A3EA88"):yellow;
+            Fill(x-201,24,402,69,dark);
+            Text(x-183,28,270,45,rules.recipes[k].station,23,cream,true);
+            Text(x+72,28,110,45,done+" / "+f.hand.count,21,accent,true,TextAnchor.MiddleRight);
+            float step=371f/f.hand.count;
             for(int i=0;i<f.hand.count;i++)
             {
-                float start=x-193+step*i;
-                Fill(start,82,step-4,5,green);
-                Fill(start,82,(step-4)*(i<done?1:i==done?stroke.travel:0),5,yellow);
+                float start=x-183+step*i;
+                Fill(start,75,step-5,6,green);
+                Fill(start,75,(step-5)*(i<done?1:i==done?stroke.travel:0),6,accent);
             }
-            Fill(x-305,height-118,610,85,dark);
-            Text(x-300,height-113,600,43,exitTime>0?"Gotowe!":Advice[k],21,cream,true,TextAnchor.MiddleCenter);
-            Text(x-290,height-73,580,27,exitTime>0?rules.products[(int)f.hand.stage].label:
-                "E    Jeden ruch         PPM / Esc    Przerwij i zachowaj postęp",15,muted,true,TextAnchor.MiddleCenter);
+            Fill(x-302,height-108,604,80,dark);
+            Fill(x-302,height-108,4,80,accent);
+            Text(x-292,height-104,584,41,hint,20,accent,true,TextAnchor.MiddleCenter);
+            Text(x-292,height-65,584,25,complete?"Gotowe":exitTime>0?"Ukończone sztuki są zachowane":
+                "E    Jeden ruch         PPM / Esc    Przerwij i zachowaj postęp",15,cream,true,TextAnchor.MiddleCenter);
         }
 
         void GripHud(float cx,float cy)
@@ -42,7 +51,8 @@ namespace Potato
             {
                 bool near=aim && aim.kind==Kind.Bucket;
                 first=f.carrying||near?game.Fits(f.grip)?"E    Włóż do wiadra":FitError():"Wyceluj w wiadro";
-                second="LPM    Rzuć            PPM    Upuść";
+                second=near && !ClearToCatch?"Ziemniak odbije się od brzegu":
+                    "LPM    Rzuć            PPM    Upuść";
             }
             else
             {
