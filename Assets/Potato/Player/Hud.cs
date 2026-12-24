@@ -60,7 +60,14 @@ namespace Potato
         }
         (Target focus,string title) Guide()
         {
-            if(!f.carrying) return (yard.bucket,"Podnieś wiadro");
+            if(!f.carrying) return (yard.bucket,f.grip.Present?"Włóż do wiadra":"Podnieś wiadro");
+            if(f.grip.Present) return (null,"Ziemniak w dłoni");
+            if(f.hand.Empty || f.hand.stage<=Stage.Peeled && f.hand.count<Farm.Capacity)
+            {
+                var potato=yard.Closest(body.transform.position);
+                if(potato && (f.hand.Empty || (potato.transform.position-body.transform.position).sqrMagnitude<9))
+                    return (potato,"Zbierz ziemniaki   "+f.hand.count+" / 5");
+            }
             if(!f.hand.Empty)
             {
                 int i=(int)f.hand.stage;
@@ -85,15 +92,16 @@ namespace Potato
             var p=f.plots[best];
             if(p.soil<=Soil.Dug && f.cash<2) return (yard.sale,"Zlecenie ratunkowe w skupie");
             string label=p.soil==Soil.Grass?"Przekop grządkę":p.soil==Soil.Dug?"Posadź ziemniaki":
-                p.soil==Soil.Planted?"Podlej pole":p.soil==Soil.Ripe?"Zbierz ziemniaki":
+                p.soil==Soil.Planted?"Podlej pole":p.soil==Soil.Ripe?"Wykop ziemniaki":
                 "Do zbioru   "+Mathf.CeilToInt((1-p.growth)*Farm.Growth)+" s";
             return (yard.beds[best],label);
         }
         void Overlay()
         {
+            if(atBench) { WorkHud(); return; }
             float cx=width/2,cy=height/2;
             var guide=Guide();
-            Vector3 destination=guide.focus.transform.position;
+            Vector3 destination=guide.focus?guide.focus.transform.position:body.transform.position;
             Vector3 screen=eye.WorldToViewportPoint(destination);
             float distance=Vector3.Distance(body.transform.position,destination);
             Fill(24,22,336,76,dark);
@@ -116,10 +124,14 @@ namespace Potato
             Text(width-248,29,206,23,$"DZIEŃ {f.day}       {minutes/60:00}:{minutes%60:00}",14,muted,true);
             Text(width-248,48,207,42,f.cash+" zł",28,yellow,true);
             Fill(24,height-96,319,72,dark);
-            string hand=!f.carrying?"Wiadro na ziemi":f.hand.Empty?"Puste wiadro":
+            string hand=!f.carrying?"Wiadro na ziemi   "+f.hand.count+" / 5":f.hand.Empty?"Puste wiadro":
                 rules.products[(int)f.hand.stage].label+"   × "+f.hand.count;
             Text(41,height-91,288,33,hand,19,cream,true);
-            Text(41,height-60,296,25,!f.carrying?"E   Podnieś wiadro":f.hand.Empty?"PPM   Odłóż wiadro":"Jakość   "+f.hand.quality+" / 100",14,muted);
+            string detail=!f.carrying?"E   Podnieś wiadro":f.hand.Empty?"PPM   Odłóż wiadro":
+                f.hand.done>0?"Wykonano   "+f.hand.done+" / "+f.hand.count:
+                "Jakość   "+f.hand.quality+" / 100"+(f.hand.stage<=Stage.Peeled?"      Q   Wyjmij sztukę":"");
+            Text(41,height-60,296,25,detail,14,muted);
+            PickFeedback();
             Fill(width-311,height-96,287,72,dark);
             Text(width-294,height-88,255,24,f.todaySold>=12?"Premia zdobyta   +18 zł":"Zamówienie   •   12 paczek   +18 zł",15,cream,true);
             Fill(width-293,height-49,184,6,green);
@@ -128,7 +140,13 @@ namespace Potato
             var action=Describe(aim);
             Fill(cx-4,cy-4,8,8,ink);
             Fill(cx-2.5f,cy-2.5f,5,5,action.duration>0?yellow:cream);
-            if(aim)
+            if(f.grip.Present || aim && aim.kind==Kind.Potato) GripHud(cx,cy);
+            else if(aim && aim.kind==Kind.Bucket && bucketPick>0)
+            {
+                Fill(cx-189,cy+54,378,46,dark);
+                Text(cx-188,cy+54,376,46,action.label,17,yellow,true,TextAnchor.MiddleCenter);
+            }
+            else if(aim)
             {
                 float y=cy+52;
                 Fill(cx-216,y,432,47,dark);
@@ -152,7 +170,7 @@ namespace Potato
                 Fill(cx-171+Mathf.Min(10,t)*33.8f,133,4,20,cream);
             }
             Fill(cx-268,height-64,536,32,dark);
-            Text(cx-310,height-63,620,28,"WASD   Ruch       Shift   Bieg       Przytrzymaj E lub LPM       Esc   Menu",14,cream,true,TextAnchor.MiddleCenter);
+            Text(cx-310,height-63,620,28,"WASD   Ruch       Shift   Bieg       E / LPM   Praca       Esc   Menu",14,cream,true,TextAnchor.MiddleCenter);
         }
         void Store()
         {
@@ -227,7 +245,7 @@ namespace Potato
 #if !UNITY_EDITOR
             if(Button(x+34,y+322,366,47,"Zapisz i wyjdź",canSave)) { Save(false); Application.Quit(); }
 #endif
-            Text(x+34,y+390,370,28,"PPM   Odłóż wiadro      •      E   Podnieś",15,muted);
+            Text(x+34,y+390,370,28,"E   Zbieraj       LPM   Chwyć       Q   Wyjmij",15,muted);
             Text(x+34,y+418,370,28,"Autozapis co 45 sekund gry",15,muted);
         }
     }

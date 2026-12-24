@@ -69,6 +69,7 @@ namespace Potato
         {
             if(instance.valid) instance.Remove();
             if(navigation) Object.Destroy(navigation);
+            if(dirt) Object.Destroy(dirt);
             m.Dispose();
         }
         void Landscape()

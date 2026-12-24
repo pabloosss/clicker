@@ -20,9 +20,12 @@ namespace Potato
         {
             public Transform shape;
             public Stage stage;
+            public string tint;
         }
         public void Show(View view,Batch b,Transform holder,Vector3 pos,float scale=1)
         {
+            if(b.stage==Stage.Peeled && b.done>0) b=new Batch(b.done,b.quality,Stage.Sliced);
+            if(b.stage<=Stage.Peeled) b=default; // Individual bodies are tracked by Yard.
             if(view.shape && (b.Empty||b.stage!=view.stage))
             {
                 view.shape.gameObject.SetActive(false);
@@ -38,18 +41,36 @@ namespace Potato
                 view.shape.SetParent(holder,false);
                 view.shape.gameObject.SetActive(true);
                 view.stage=b.stage;
+                view.tint=null;
                 view.shape.localScale=Vector3.one*scale;
             }
+            for(int i=0;i<view.shape.childCount;i++)
+            {
+                var portion=view.shape.GetChild(i);
+                bool visible=i<b.count;
+                if(portion.gameObject.activeSelf!=visible) portion.gameObject.SetActive(visible);
+            }
             view.shape.localPosition=pos;
+            if(b.stage==Stage.Sliced && view.tint==null) Tint(view,"FFE39D");
+        }
+        public void Tint(View view,string color)
+        {
+            if(!view.shape || view.tint==color) return;
+            var paint=m.Paint(color);
+            view.tint=color;
+            foreach(Transform portion in view.shape)
+                foreach(Transform chip in portion)
+                    chip.GetComponent<MeshRenderer>().sharedMaterial=paint;
         }
         Transform Create(Stage stage)
         {
             var tr=m.Group(root,stage.ToString(),Vector3.zero);
             if(stage==Stage.Packed)
             {
-                for(int i=-1;i<=1;i++)
+                for(int j=0;j<5;j++)
                 {
-                    var pack=m.Group(tr,"Paczka",new Vector3(i*.153f,.117f,i==0?-.065f:.07f));
+                    int i=j==0?0:j%2==1?-1:1;
+                    var pack=m.Group(tr,"Paczka",new Vector3(i*.142f,.117f,j==0?-.115f:j<=2?0:.106f));
                     pack.localRotation=Quaternion.Euler(-7,0,-12*i);
                     m.Box(pack,0,0,0,.165f,.23f,.078f,Red);
                     m.Box(pack,0,.076f,0,.17f,.015f,.082f,Gold);
@@ -59,15 +80,16 @@ namespace Potato
                 }
                 return tr;
             }
-            for(int j=0;j<8;j++)
+            for(int i=0;i<5;i++)
             {
-                float a=j*2.4f, r=j<5?.138f:.067f;
-                bool sliced=stage>=Stage.Sliced;
-                var shape=m.Round(tr,r*Mathf.Cos(a),j<5?.024f:.107f,r*Mathf.Sin(a),
-                    .175f,sliced?.024f:.125f,.13f,stage==Stage.Raw?"90542D":stage==Stage.Washed?Oak:
-                    stage<=Stage.Sliced?"FFE39D":Gold);
-                shape.localRotation=Quaternion.Euler(15*j,40*j,20*j);
-                if(stage==Stage.Salted) m.Box(tr,r*Mathf.Cos(a),.143f,r*Mathf.Sin(a),.012f,.012f,.012f,Milk);
+                float a=i*2.4f;
+                var portion=m.Group(tr,"Porcja",new Vector3(.112f*Mathf.Cos(a),.018f,.112f*Mathf.Sin(a)));
+                for(int j=0;j<4;j++)
+                {
+                    var shape=m.Round(portion,0,.023f*j,0,.167f,.025f,.14f,stage==Stage.Sliced?"FFE39D":Gold);
+                    shape.localRotation=Quaternion.Euler(7*j,40*i,12*j);
+                }
+                if(stage==Stage.Salted) m.Box(portion,0,.102f,0,.015f,.015f,.015f,Milk);
             }
             return tr;
         }

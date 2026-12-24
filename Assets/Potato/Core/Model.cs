@@ -38,11 +38,12 @@ namespace Potato
     // An empty batch has count == 0. Value semantics allow atomic hand-offs.
     [Serializable] public struct Batch
     {
-        public int count, quality;
+        public int count, quality, done;
+        public Tuber[] items;
         public Stage stage;
         public bool Empty => count == 0;
         public Batch(int size, int grade = 90, Stage step = Stage.Raw)
-        { count = size; quality = grade; stage = step; }
+        { count = size; quality = grade; stage = step; done=0; items=null; }
     }
 
     [Serializable] public class Slot
@@ -52,11 +53,11 @@ namespace Potato
         public bool Ready(int index) => !batch.Empty && (int)batch.stage == index + 1;
     }
 
-    [Serializable] public class Farm
+    [Serializable] public sealed partial class Farm
     {
         public const int Sprinkler = 6, Worker = 7, Land = 8;
         public const float Growth = 22, Day = 480, Perfect = 5, Burn = 9;
-        public int version = 1, cash = 18, day = 1, sold, todaySold, income, expenses, produced, xp;
+        public int version = 2, cash = 18, day = 1, sold, todaySold, income, expenses, produced, xp;
         public float time, rest, playerX = -2.4f, playerZ = -7.8f, yaw, pitch = 16, workerX = -6, workerZ;
         public float bucketX, bucketZ;
         public bool carrying = true, workerPaused;
@@ -77,7 +78,7 @@ namespace Potato
                         hand.quality >= 80 ? 1 : hand.quality >= 60 ? 0 : -3);
             return Math.Max(2, price) * hand.count + BonusAt(hand.count);
         }
-        public bool Valid()
+        bool BaseValid()
         {
             if (owns?.Length != 9 || slots?.Length != 6 || plots?.Length != 6) return false;
             for (int i=0; i<6; i++)
@@ -90,7 +91,7 @@ namespace Potato
             }
             return Math.Abs(playerX)<=11 && Math.Abs(playerZ)<=11 && Math.Abs(pitch)<=90 &&
                 Math.Abs(workerX)<=11 && Math.Abs(workerZ)<=11 && Math.Abs(bucketX)<=11 && Math.Abs(bucketZ)<=11 &&
-                version == 1 && day > 0 && time >= 0 && time < Day &&
+                day > 0 && time >= 0 && time < Day &&
                 Array.TrueForAll(plots, p => p != null && (int)p.soil >= 0 && (int)p.soil <= 4) &&
                 Array.TrueForAll(slots, s => s != null && ValidBatch(s.batch)) &&
                 ValidBatch(hand) && ValidBatch(crate) && ValidBatch(workerLoad) && ValidBatch(rack);

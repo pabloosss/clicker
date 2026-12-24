@@ -2,7 +2,7 @@ using System;
 
 namespace Potato
 {
-    public sealed class Business
+    public sealed partial class Business
     {
         public readonly Farm f;
         public readonly Rules rules;
@@ -59,17 +59,14 @@ namespace Potato
                     break;
                 case Soil.Ripe:
                     Batch crop = p.enriched ? new Batch(5, 100) : new Batch(4);
+                    f.Identify(ref crop);
                     if (employee)
                     {
                         if (!f.workerLoad.Empty || f.cash < 4) return false;
                         Pay(4);
                         f.workerLoad = crop;
                     }
-                    else
-                    {
-                        if (!f.carrying || !f.hand.Empty) return false;
-                        f.hand = crop;
-                    }
+                    else Unearth(crop,i);
                     p.Clear();
                     break;
                 default: return false;
@@ -112,12 +109,18 @@ namespace Potato
                 return true;
             }
             if (Reserved(i) || f.hand.Empty || (int)f.hand.stage != i) return false;
+            f.Identify(ref f.hand);
             if (f.owns[i] || i == 3)
             {
                 Transfer(ref f.hand, ref slot.batch);
                 slot.elapsed = slot.belt = 0;
             }
-            else Finish(ref f.hand);
+            else
+            {
+                // One completed gesture processes one potato or one portion.
+                f.hand.done++;
+                if(f.hand.done==f.hand.count) Finish(ref f.hand);
+            }
             return true;
         }
 
@@ -127,7 +130,11 @@ namespace Potato
             if (batch.stage == Stage.Sliced) Pay(2);
             if (batch.stage == Stage.Fried) Pay(1);
             if (batch.stage == Stage.Salted) { Pay(1); f.produced += batch.count; }
+            batch.done=0;
             batch.stage++;
+            if(batch.stage>Stage.Peeled) batch.items=null;
+            else if(batch.items!=null)
+                for(int j=0;j<batch.items.Length;j++) batch.items[j].stage=batch.stage;
         }
 
         public void Tick(float dt)

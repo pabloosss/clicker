@@ -32,7 +32,7 @@ namespace Potato
             {
                 if(!File.Exists(path)) return null;
                 var data=JsonUtility.FromJson<Farm>(File.ReadAllText(path));
-                return data!=null && data.Valid()?data:null;
+                return data!=null && data.Upgrade()?data:null;
             }
             catch(Exception e) { Debug.LogWarning(e.Message); return null; }
         }

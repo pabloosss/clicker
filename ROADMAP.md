@@ -25,6 +25,18 @@ Zaznaczenie oznacza implementację w kodzie. Testy uruchomieniowe mają osobną 
 - [ ] Zapis F5 w trakcie pracy taśmy, F9, ponowne otwarcie programu i sprawdzenie pliku zapasowego.
 - [ ] Build Windows i pomiar wydajności oraz alokacji w Profilerze.
 
+## 0.1.1 • podnoszenie i praca ręczna
+
+- [x] Osobny obiekt i identyfikator każdego ziemniaka, fizyka lotu, odbić i toczenia.
+- [x] Chwyt, upuszczanie, rzut, wybór sztuki z wiadra, szybkie zbieranie celownikiem i podświetlenie.
+- [x] Wiadro na pięć sztuk, mieszanie jakości i zachowanie produktów przy przepełnieniu.
+- [x] Zbliżenie na stół, czyszczenie, obieranie, krojenie, solenie i pakowanie na ruchy. Zmiana koloru podczas smażenia.
+- [x] Pył przy kopaniu, skórki, strumień wody, dźwięki uderzeń i narzędzi.
+- [x] Migracja poprzednich zapisów, odtworzenie pozycji i prędkości bulw oraz częściowo wykonanej pracy.
+- [x] Kompilacja skryptów wykonawczych poza edytorem i 69 testów logiki .NET.
+- [ ] W Play sprawdzić chwyt z różnych odległości, rzuty do pełnego i pustego wiadra, trafienia w blat, gesty przy różnym DPI i głośność efektów.
+- [ ] W Play wczytać zapis z wersji 0.1, a następnie wykonać zapis i odczyt podczas lotu, pracy przy stole oraz transportu na taśmie.
+
 ## 0.2 • mały biznes
 
 - [ ] Wymienne narzędzia, sadzarka, kopaczka, taczka i ręczne przesypywanie zawartości pojemników.

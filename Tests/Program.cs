@@ -28,11 +28,22 @@ Check(b.Field(0) && b.Field(0) && b.Field(0) && b.Field(0) && !b.Field(0), "Kopa
 b.Tick(15);
 Check(f.plots[0].soil==Soil.Wet,"Wzrost");
 b.Tick(8);
-Check(b.Field(0) && f.hand.count==5 && f.hand.quality==100, "Zbiór do wiadra");
-Check(!b.UseStation(1) && b.UseStation(0) && b.UseStation(1) && b.UseStation(2) && b.UseStation(3), "Kolejność etapów");
+Check(b.Field(0) && f.hand.Empty && f.loose.Count==5,"Pięć osobnych ziemniaków po wykopaniu");
+int original=f.loose[0].item.id;
+Check(b.Pick(original,false) && f.grip.id==original && !b.Pick(original,false),"Osobny chwyt i ochrona przed duplikatem");
+Check(b.Pocket() && f.hand.count==1 && !b.Pocket(),"Jedna sztuka do wiadra");
+foreach(var p in f.loose.ToArray()) if(!b.Pick(p.item.id,true)) throw new Exception("Pick");
+Check(f.hand.count==5 && f.hand.quality==100 && f.loose.Count==0 && f.Valid(), "Zbiór do wiadra");
+bool Work(int i)
+{
+    int n=f.hand.count-f.hand.done;
+    for(int j=0;j<n;j++) if(!b.UseStation(i)) return false;
+    return f.hand.stage==(Stage)(i+1);
+}
+Check(!b.UseStation(1) && Work(0) && Work(1) && Work(2) && b.UseStation(3), "Kolejność etapów");
 Check(!b.UseStation(3), "Nie można wyjąć od razu");
 b.Tick(6);
-Check(b.UseStation(3) && f.hand.quality==100 && b.UseStation(4) && b.UseStation(5), "Idealne smażenie, sól i pakowanie");
+Check(b.UseStation(3) && f.hand.quality==100 && Work(4) && Work(5), "Idealne smażenie, sól i pakowanie");
 Check(b.Sell() && !b.Sell() && f.cash==56 && f.sold==5 && f.expenses==7, "Bilans i pojedyncza sprzedaż");
 Check(b.Purchase(0) && !b.Purchase(0) && f.cash==11, "Zakup i blokada duplikatu");
 foreach(var t in new[]{3,12})
@@ -86,7 +97,7 @@ Check(b.UseStation(3) && b.Purchase(3),"Wymiana wolnego garnka");
 f.hand=default;
 f.cash=0;
 f.plots[1].soil=Soil.Ripe;
-Check(b.WorkerTarget()==-1 && b.Field(1) && b.Sell(),"Samodzielny zbiór bez gotówki");
+Check(b.WorkerTarget()==-1 && b.Field(1) && b.Pick(f.loose[0].item.id,true) && b.Sell(),"Samodzielny zbiór bez gotówki");
 f.carrying=false;
 Check(!b.Sell() && !b.UseStation(1),"Obowiązkowe wiadro");
 
@@ -130,3 +141,74 @@ for(int n=0;n<48000;n++)
 }
 Check(f.sold>400 && f.xp>100 && f.cash>start && paid>=f.cash-start,"80 minut symulacji bez utraty ani powielenia towaru");
 Console.WriteLine($"Dostawy {f.xp}, sprzedane paczki {f.sold}, saldo początkowe {start} zł, końcowe {f.cash} zł.");
+
+Farm Restore(Farm data) => JsonSerializer.Deserialize<Farm>(JsonSerializer.Serialize(data,json),json);
+f=new Farm{version=1,hand=new Batch(3,90,Stage.Washed),crate=new Batch(4),workerLoad=new Batch(5)};
+f.owns[0]=true;
+f.slots[0].batch=new Batch(4);
+f=Restore(f);
+Check(f.Upgrade() && f.nextId==17 && f.hand.items.Length==3 && f.hand.items[0].stage==Stage.Washed,"Migracja zapisu 0.1 z wiadrem, maszyną, pracownikiem i skrzynią");
+Check(f.Upgrade() && f.nextId==17,"Ponowny odczyt zachowuje identyfikatory");
+f.hand.items[0]=f.hand.items[1];
+Check(!f.Valid(),"Odrzucenie powtórzonej bulwy w zapisie");
+f=new Farm();
+b=new Business(f,rules);
+f.plots[0].soil=f.plots[1].soil=Soil.Ripe;
+f.plots[1].enriched=true;
+Check(b.Field(0) && b.Field(1) && f.loose.Count==9 && f.Valid(),"Dwa zbiory o różnej jakości");
+for(int i=0;i<5;i++) b.Pick(f.loose[0].item.id,true);
+Check(f.hand.quality==92 && !b.Pick(f.loose[0].item.id,true) && f.loose.Count==4,"Pełne wiadro pozostawia pozostałe bulwy na ziemi");
+Check(b.Withdraw() && f.grip.grade==100 && f.hand.quality==90 && f.hand.count==4,"Wyjęcie dokładnie jednej sztuki z zachowaniem jakości");
+int selected=f.grip.id;
+var toss=new Loose {x=2,y=1,z=3,vx=3,vy=1,vz=4,rx=12,wy=4};
+Check(b.Release(toss) && !b.Release(toss) && f.loose.Count==5,"Pojedynczy rzut");
+f=Restore(f); b=new Business(f,rules);
+Check(f.Valid() && b.Find(selected).vz==4 && b.Find(selected).rx==12 && b.Find(selected).wy==4,"Zapis lotu i obrotu");
+Check(!b.Catch(selected),"Wiadro w dłoni nie łapie rzutów z ziemi");
+f.carrying=false;
+Check(b.Catch(selected) && !b.Catch(selected) && f.hand.quality==92,"Trafienie do odłożonego wiadra");
+Check(!b.Catch(f.loose[0].item.id) && f.loose.Count==4,"Przepełnienie po rzucie nie gubi sztuki");
+Check(Business.ThroughRim(-.6f,.2f,0,.6f,-.2f,0) && !Business.ThroughRim(0,.1f,.32f,0,-.1f,.32f) &&
+    !Business.ThroughRim(0,-.2f,0,0,.2f,0),"Przecięcie otworu wiadra tylko z góry");
+f.carrying=true;
+Check(b.UseStation(0) && f.hand.done==1 && f.hand.stage==Stage.Raw && !b.Withdraw(),"Mycie jednej sztuki i blokada wyjęcia w połowie czynności");
+f=Restore(f); b=new Business(f,rules);
+Check(f.Valid() && f.hand.done==1 && Work(0) && f.hand.items[4].id==selected && f.hand.items[4].stage==Stage.Washed,"Powrót do mycia i zachowane identyfikatory");
+Check(!b.Pick(f.loose[0].item.id,true) && b.Withdraw() && f.grip.stage==Stage.Washed && b.Pocket(),"Wyjęcie i odłożenie umytej bulwy");
+Check(b.Withdraw() && b.Release(new Loose {y=1}) && !b.Pick(f.loose[0].item.id,true) && b.Pick(selected,true),"Blokada mieszania surowych i umytych");
+Check(Work(1) && f.hand.items[4].id==selected && Work(2) && f.hand.items==null && f.hand.count==5,"Bulwy zmieniają się w porcje dopiero po krojeniu");
+int grab=f.loose[0].item.id;
+Check(b.Pick(grab,false) && Restore(f).grip.id==grab && Restore(f).Valid(),"Zapis ziemniaka trzymanego w prawej dłoni");
+var scrub=new Stroke(0);
+Check(!scrub.Step(3,0,0,true,false,false) && !scrub.Step(.1f,3,0,true,false,false) &&
+    scrub.Step(.1f,2,0,true,false,false),"Samo trzymanie przycisku nie myje");
+var peel=new Stroke(1);
+Check(!peel.Step(.2f,12,0,true,false,false) && peel.Step(.2f,0,-5,true,false,false),"Pionowy ruch obierania");
+var slice=new Stroke(2);
+Check(slice.Step(.2f,0,0,true,true,false) && !slice.Step(.2f,8,2,true,false,false),"Jedno cięcie na kliknięcie");
+var shake=new Stroke(4);
+var seal=new Stroke(5);
+Check(shake.Step(.1f,-6,0,true,false,false) && seal.Step(.2f,8,0,true,false,false) &&
+    seal.Step(.2f,0,0,false,false,true),"Solenie, pakowanie i alternatywne sterowanie klawiaturą");
+
+f=new Farm();
+b=new Business(f,rules);
+f.plots[0].soil=Soil.Ripe;
+b.Field(0);
+foreach(var p in f.loose.ToArray()) b.Pick(p.item.id,true);
+f.carrying=false;
+int chosen=f.hand.items[1].id;
+Check(!b.Withdraw() && !b.Withdraw(999) && b.Withdraw(chosen) && f.grip.id==chosen &&
+    f.hand.count==3 && f.Valid(),"Wyjęcie wskazanej sztuki ze środka odłożonego wiadra");
+Check(!b.Pocket() && b.Pocket(true) && f.hand.count==4 && f.Valid(),"Odłożenie do wiadra po wycelowaniu");
+f.carrying=true;
+f.owns[0]=f.owns[1]=f.owns[2]=true;
+b.UseStation(0);
+b.Tick(2.99f);
+b.Tick(.13f);
+Check(f.slots[0].belt>0 && f.slots[0].batch.items[3].id==chosen,"Taśma niesie tę samą bulwę");
+f=Restore(f); b=new Business(f,rules);
+for(int i=0;i<55;i++) b.Tick(.1f);
+Check(f.Valid() && f.slots[1].batch.items[3].id==chosen && f.slots[1].batch.items[3].stage==Stage.Peeled,"Tożsamość po przetworzeniu i wczytaniu w drodze");
+for(int i=0;i<50;i++) b.Tick(.1f);
+Check(f.slots[2].batch.items==null && f.slots[2].batch.count==4 && f.Valid(),"Krajalnica przekazuje dokładną liczbę porcji");
