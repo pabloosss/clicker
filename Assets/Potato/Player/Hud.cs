@@ -1,0 +1,234 @@
+using UnityEngine;
+using static Potato.Models;
+
+namespace Potato
+{
+    public sealed partial class Ranch
+    {
+        readonly Color ink=Hex("162E2C"), cream=Hex("FFF3CD"), yellow=Hex("FFBD39"),
+            muted=Hex("A8C6BA"), green=Hex("286858"), dark=Hex("0B211EED");
+        readonly int[] order={6,0,1,2,3,4,5,7,8};
+        GUIStyle style;
+        float width,height;
+        static void Fill(float x,float y,float w,float h,Color color)
+        {
+            GUI.color=color;
+            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);
+            GUI.color=Color.white;
+        }
+        void Text(float x,float y,float w,float h,string label,int size,Color color,bool bold=false,
+            TextAnchor align=TextAnchor.MiddleLeft)
+        {
+            style.fontSize=size;
+            style.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
+            style.normal.textColor=color;
+            style.alignment=align;
+            GUI.Label(new Rect(x,y,w,h),label,style);
+        }
+        bool Button(float x,float y,float w,float h,string label,bool active=true,bool accent=false)
+        {
+            Rect area=new Rect(x,y,w,h);
+            var col=!active?ink:accent?yellow:green;
+            if(active && area.Contains(Event.current.mousePosition)) col=Color.Lerp(col,Color.white,.18f);
+            Fill(x,y,w,h,col);
+            Text(x,y,w,h,label,15,!active?muted:accent?ink:cream,true,TextAnchor.MiddleCenter);
+            return active && GUI.Button(area,GUIContent.none,GUIStyle.none);
+        }
+        void OnGUI()
+        {
+            if(!scene || !eye) return;
+            if(style==null) style=new GUIStyle(GUI.skin.label) {wordWrap=false,clipping=TextClipping.Clip};
+            float scale=Mathf.Min(Screen.width/1250f,Screen.height/760f);
+            width=Screen.width/scale; height=Screen.height/scale;
+            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            if(panel==Panel.Play)
+            {
+                if(Event.current.type==EventType.Repaint) Overlay();
+            }
+            else
+            {
+                Fill(0,0,width,height,new Color(.025f,.075f,.065f,.74f));
+                if(panel==Panel.Store) Store();
+                else PauseMenu();
+            }
+            if(noticeLeft>0)
+            {
+                Fill(width/2-270,18,540,42,ink);
+                Text(width/2-265,18,530,42,notice,16,cream,true,TextAnchor.MiddleCenter);
+            }
+            GUI.matrix=Matrix4x4.identity;
+        }
+        (Target focus,string title) Guide()
+        {
+            if(!f.carrying) return (yard.bucket,"Podnieś wiadro");
+            if(!f.hand.Empty)
+            {
+                int i=(int)f.hand.stage;
+                if(i==6) return (yard.sale,"Sprzedaj paczki w skupie");
+                if(!f.slots[i].batch.Empty || game.Reserved(i))
+                    return (yard.rack,"Zwolnij wiadro przy skrzyni");
+                return (yard.stations[i],(i+1)+" / 6    "+rules.recipes[i].station);
+            }
+            if(!f.owns[3] && !f.slots[3].batch.Empty) return (yard.stations[3],"Pilnuj czasu smażenia");
+            for(int i=5;i>=0;i--)
+                if(f.slots[i].Ready(i)&&f.slots[i].belt==0) return (yard.stations[i],"Odbierz  •  "+rules.recipes[i].station);
+            if(!f.rack.Empty) return (yard.rack,"Odbierz odłożoną partię");
+            if(!f.crate.Empty) return (yard.crate,"Odbierz zbiory Mai");
+            if(f.sold>0 && !f.owns[6] && !f.owns[0] && f.cash>=rules.machines[6].cost &&
+                System.Array.TrueForAll(f.plots,plot=>plot.soil==Soil.Grass))
+                return (yard.shop,"Stać Cię na zraszacze");
+            int best=0;
+            for(int i=1;i<f.Area;i++)
+                if(f.plots[i].soil>f.plots[best].soil ||
+                   f.plots[i].soil==Soil.Wet && f.plots[best].soil==Soil.Wet &&
+                   f.plots[i].growth>f.plots[best].growth) best=i;
+            var p=f.plots[best];
+            if(p.soil<=Soil.Dug && f.cash<2) return (yard.sale,"Zlecenie ratunkowe w skupie");
+            string label=p.soil==Soil.Grass?"Przekop grządkę":p.soil==Soil.Dug?"Posadź ziemniaki":
+                p.soil==Soil.Planted?"Podlej pole":p.soil==Soil.Ripe?"Zbierz ziemniaki":
+                "Do zbioru   "+Mathf.CeilToInt((1-p.growth)*Farm.Growth)+" s";
+            return (yard.beds[best],label);
+        }
+        void Overlay()
+        {
+            float cx=width/2,cy=height/2;
+            var guide=Guide();
+            Vector3 destination=guide.focus.transform.position;
+            Vector3 screen=eye.WorldToViewportPoint(destination);
+            float distance=Vector3.Distance(body.transform.position,destination);
+            Fill(24,22,336,76,dark);
+            Fill(24,22,5,76,yellow);
+            Text(44,30,290,20,"POTATO  EMPIRE      /      CEL",12,yellow,true);
+            Text(44,51,310,36,guide.title,20,cream,true);
+            if(aim!=guide.focus && distance>1.3f)
+            {
+                bool behind=screen.z<0;
+                float px=behind?(Vector3.Dot(destination-body.transform.position,body.transform.right)<0?61:width-61):
+                    Mathf.Clamp(screen.x*width,61,width-61);
+                float py=behind?cy:Mathf.Clamp((1-screen.y)*height,136,height-143);
+                if(Mathf.Abs(px-cx)<72 && Mathf.Abs(py-cy)<100) py=cy-84;
+                Fill(px-33,py-15,66,29,yellow);
+                Text(px-33,py-15,66,29,(px<=61?"< ":"")+Mathf.RoundToInt(distance)+" m"+(px>=width-61?" >":""),14,ink,true,TextAnchor.MiddleCenter);
+                Fill(px-2,py+14,4,8,yellow);
+            }
+            Fill(width-266,22,242,76,dark);
+            int minutes=(420+(int)(f.time*1440/Farm.Day))%1440;
+            Text(width-248,29,206,23,$"DZIEŃ {f.day}       {minutes/60:00}:{minutes%60:00}",14,muted,true);
+            Text(width-248,48,207,42,f.cash+" zł",28,yellow,true);
+            Fill(24,height-96,319,72,dark);
+            string hand=!f.carrying?"Wiadro na ziemi":f.hand.Empty?"Puste wiadro":
+                rules.products[(int)f.hand.stage].label+"   × "+f.hand.count;
+            Text(41,height-91,288,33,hand,19,cream,true);
+            Text(41,height-60,296,25,!f.carrying?"E   Podnieś wiadro":f.hand.Empty?"PPM   Odłóż wiadro":"Jakość   "+f.hand.quality+" / 100",14,muted);
+            Fill(width-311,height-96,287,72,dark);
+            Text(width-294,height-88,255,24,f.todaySold>=12?"Premia zdobyta   +18 zł":"Zamówienie   •   12 paczek   +18 zł",15,cream,true);
+            Fill(width-293,height-49,184,6,green);
+            Fill(width-293,height-49,184*Mathf.Min(1,f.todaySold/12f),6,yellow);
+            Text(width-100,height-60,66,25,f.todaySold+" / 12",14,cream,true);
+            var action=Describe(aim);
+            Fill(cx-4,cy-4,8,8,ink);
+            Fill(cx-2.5f,cy-2.5f,5,5,action.duration>0?yellow:cream);
+            if(aim)
+            {
+                float y=cy+52;
+                Fill(cx-216,y,432,47,dark);
+                if(action.duration>0)
+                {
+                    Fill(cx-205,y+8,78,31,yellow);
+                    Text(cx-205,y+8,78,31,"E / LPM",14,ink,true,TextAnchor.MiddleCenter);
+                }
+                Text(cx+(action.duration>0?-115:-203),y,action.duration>0?323:406,47,action.label,16,cream,true,
+                    action.duration>0?TextAnchor.MiddleLeft:TextAnchor.MiddleCenter);
+                if(progress>0) Fill(cx-216,y+44,432*progress,4,yellow);
+            }
+            if(!f.owns[3] && !f.slots[3].batch.Empty)
+            {
+                float t=f.slots[3].elapsed;
+                Fill(cx-185,95,370,66,dark);
+                Text(cx-169,99,338,32,t<Farm.Perfect?"Smażenie  •  poczekaj na zielone":t<=Farm.Burn?"Teraz! Wyjmij chipsy":"Przypalone  •  wyjmij z oleju",17,cream,true);
+                Fill(cx-169,138,338,10,Hex(Red));
+                Fill(cx-169,138,169,10,yellow);
+                Fill(cx,138,135,10,Hex("8BDB71"));
+                Fill(cx-171+Mathf.Min(10,t)*33.8f,133,4,20,cream);
+            }
+            Fill(cx-268,height-64,536,32,dark);
+            Text(cx-310,height-63,620,28,"WASD   Ruch       Shift   Bieg       Przytrzymaj E lub LPM       Esc   Menu",14,cream,true,TextAnchor.MiddleCenter);
+        }
+        void Store()
+        {
+            float x=width/2-550,y=height/2-327;
+            Fill(x,y,1100,654,dark);
+            Fill(x,y,1100,5,yellow);
+            Text(x+30,y+14,650,55,"Wyposażenie gospodarstwa",30,cream,true);
+            Text(x+765,y+14,182,55,f.cash+" zł",26,yellow,true);
+            if(Button(x+956,y+21,115,40,"Zamknij")) { Open(Panel.Play); return; }
+            for(int row=0;row<order.Length;row++)
+            {
+                int i=order[row]; var d=rules.machines[i];
+                float top=y+80+row*61;
+                Fill(x+28,top,707,56,ink);
+                Text(x+42,top+3,490,25,d.label,17,cream,true);
+                Text(x+42,top+26,548,23,d.description,14,muted);
+                if(i<6) Text(x+490,top+3,94,25,d.seconds.ToString("0.#")+" s",14,yellow,true);
+                bool busy=i<6&&!f.slots[i].batch.Empty;
+                bool buy=!f.owns[i] && f.cash>=d.cost && !busy;
+                string tag=f.owns[i]?"Kupiono":busy?"Zajęte":d.cost+" zł";
+                if(Button(x+595,top+9,129,38,tag,buy,true) && game.Purchase(i))
+                {
+                    yard.Refresh(eye,0);
+                    Notify("Kupiono  •  "+d.label);
+                    Save(false);
+                }
+            }
+            x+=766;
+            Text(x,y+81,294,34,"Dzisiaj",23,cream,true);
+            void Stat(int i,string title,string value)
+            {
+                Text(x,y+125+32*i,182,30,title,16,muted);
+                Text(x+155,y+125+32*i,140,30,value,16,cream,true,TextAnchor.MiddleRight);
+            }
+            Stat(0,"Przychody",f.income+" zł");
+            Stat(1,"Wydatki",f.expenses+" zł");
+            Stat(2,"Wynik dnia",(f.income-f.expenses)+" zł");
+            Stat(3,"Produkcja",f.produced+" pacz.");
+            Stat(4,"Sprzedaż",f.todaySold+" pacz.");
+            Stat(5,"Cena bazowa",(rules.products[6].price+f.Demand)+" zł / szt.");
+            Stat(6,"Łącznie sprzedano",f.sold+" pacz.");
+            Fill(x,y+366,296,2,green);
+            Text(x,y+380,295,36,"Maja   /   rolniczka",21,cream,true);
+            if(f.owns[7])
+            {
+                string state=f.workerPaused?"Wstrzymano":f.rest>0?"Przerwa":game.WorkerTarget()>=0?"Pracuje":
+                    !f.crate.Empty?"Opróżnij skrzynię":f.cash<6?"Za mało gotówki":"Czeka na plony";
+                Text(x,y+423,300,30,state+"   •   dostawy "+f.xp,16,muted);
+                if(Button(x,y+464,296,41,f.workerPaused?"Wznów pracę":"Wstrzymaj pracę")) f.workerPaused=!f.workerPaused;
+            }
+            else Text(x,y+423,300,30,"Możesz zatrudnić ją w sklepie.",16,muted);
+            Text(x,y+539,302,26,"Sąsiednie automaty połączą się",15,yellow,true);
+            Text(x,y+562,302,26,"taśmą po zakupie.",15,yellow,true);
+        }
+        void PauseMenu()
+        {
+            float x=width/2-217,y=height/2-234;
+            Fill(x,y,434,468,dark);
+            Fill(x,y,434,5,yellow);
+            Text(x+34,y+19,365,60,panel==Panel.New?"Nowa gra":"Potato Empire",30,cream,true);
+            if(panel==Panel.New)
+            {
+                Text(x+34,y+100,371,45,"Zastąpić bieżący zapis nową grą?",19,cream);
+                if(Button(x+34,y+189,366,48,"Wróć",true,true)) Open(Panel.Pause);
+                if(Button(x+34,y+247,366,48,"Rozpocznij od nowa")) { Enter(new Farm()); Save(true); }
+                return;
+            }
+            if(Button(x+34,y+90,366,47,"Wróć do gry",true,true)) Open(Panel.Play);
+            if(Button(x+34,y+148,366,47,"Zapisz   /   F5",canSave)) Save(true);
+            if(Button(x+34,y+206,366,47,"Wczytaj   /   F9",SaveGame.Exists)) { Load(); return; }
+            if(Button(x+34,y+264,366,47,"Nowa gra")) Open(Panel.New);
+#if !UNITY_EDITOR
+            if(Button(x+34,y+322,366,47,"Zapisz i wyjdź",canSave)) { Save(false); Application.Quit(); }
+#endif
+            Text(x+34,y+390,370,28,"PPM   Odłóż wiadro      •      E   Podnieś",15,muted);
+            Text(x+34,y+418,370,28,"Autozapis co 45 sekund gry",15,muted);
+        }
+    }
+}
